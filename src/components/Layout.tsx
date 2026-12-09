@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { ParticlesCanvas } from './ParticlesCanvas';
@@ -7,6 +7,10 @@ import { ParticlesCanvas } from './ParticlesCanvas';
 export function Layout({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const { toasts, dismissToast } = useToast();
+  const location = useLocation();
+
+  const isActive = (path: string) =>
+    path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
   return (
     <>
@@ -19,6 +23,13 @@ export function Layout({ children }: { children: ReactNode }) {
               <i className="bi bi-terminal-fill" />
             </span>
             <span>CodeRush</span>
+            <span
+              className="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 font-mono d-none d-sm-inline-flex align-items-center gap-1 ms-1"
+              style={{ fontSize: '0.65rem', WebkitTextFillColor: '#22d3ee' }}
+            >
+              <span className="cr-live-dot" />
+              SOURCE
+            </span>
           </Link>
 
           <button
@@ -34,17 +45,34 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className={`collapse navbar-collapse ${navOpen ? 'show' : ''}`} id="crNavbar">
             <ul className="navbar-nav ms-auto align-items-lg-center gap-2 mt-3 mt-lg-0">
               <li className="nav-item">
-                <Link className="nav-link text-light fw-medium" to="/" onClick={() => setNavOpen(false)}>
+                <Link
+                  className={`nav-link text-light fw-medium cr-nav-pill ${isActive('/') ? 'active-link' : ''}`}
+                  to="/"
+                  onClick={() => setNavOpen(false)}
+                >
+                  <i className="bi bi-house-door me-1" />
                   Home
                 </Link>
               </li>
               <li className="nav-item">
-                <Link className="nav-link text-light fw-medium" to="/register" onClick={() => setNavOpen(false)}>
+                <Link
+                  className={`nav-link text-light fw-medium cr-nav-pill ${
+                    isActive('/register') || isActive('/quiz') ? 'active-link' : ''
+                  }`}
+                  to="/register"
+                  onClick={() => setNavOpen(false)}
+                >
+                  <i className="bi bi-lightning-charge-fill text-info me-1" />
                   Arena
                 </Link>
               </li>
               <li className="nav-item">
-                <Link className="nav-link text-secondary fw-medium" to="/admin/login" onClick={() => setNavOpen(false)}>
+                <Link
+                  className={`nav-link text-secondary fw-medium cr-nav-pill ${isActive('/admin') ? 'active-link' : ''}`}
+                  to="/admin/login"
+                  onClick={() => setNavOpen(false)}
+                >
+                  <i className="bi bi-shield-lock me-1" />
                   Admin
                 </Link>
               </li>
@@ -99,7 +127,9 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="cr-footer">
         <div className="container text-center">
           <div className="font-display fw-bold fs-5 text-white mb-1">CodeRush</div>
-          <div className="text-secondary small mb-2">C Programming Coding Challenge</div>
+          <div className="text-secondary small mb-2 font-mono">
+            &lt; C PROGRAMMING CODING CHALLENGE /&gt;
+          </div>
           <div className="small text-info fw-semibold">
             Organized by <span className="text-white">SOURCE</span> &mdash; Santhigiri Outreach for Upskilling, Research,
             Creativity and Exploration

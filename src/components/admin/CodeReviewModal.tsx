@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { supabase } from '../../lib/supabase';
 import type { StudentCodeAnswersResponse } from '../../types';
+import { CCodeBlock } from '../CCodeBlock';
 
 interface CodeReviewModalProps {
   studentId: number | null;
@@ -166,17 +167,20 @@ export function CodeReviewModal({ studentId, onClose, onGraded }: CodeReviewModa
                         </span>
                       </div>
 
-                      <pre
-                        className="p-3 rounded-2 font-mono text-info mb-3"
-                        style={{
-                          background: '#020617',
-                          border: '1px solid rgba(148,163,184,0.2)',
-                          overflowX: 'auto',
-                          maxHeight: 240,
-                        }}
-                      >
-                        {ans.submitted_code || '// No code submitted'}
-                      </pre>
+                      <div className="code-window mb-3">
+                        <div className="code-window-header py-1 px-3">
+                          <div className="code-dots">
+                            <span style={{ background: '#ef4444' }} />
+                            <span style={{ background: '#f59e0b' }} />
+                            <span style={{ background: '#10b981' }} />
+                          </div>
+                          <span className="font-mono text-info">solution_{ans.question_order}.c</span>
+                        </div>
+                        <CCodeBlock
+                          code={ans.submitted_code || '// No code submitted'}
+                          maxHeight={260}
+                        />
+                      </div>
 
                       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <span className="small text-light fw-semibold">Assign Score:</span>

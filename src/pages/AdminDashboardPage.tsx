@@ -205,26 +205,38 @@ export function AdminDashboardPage() {
       {/* Stats Cards */}
       <div className="row g-3 mb-4">
         <div className="col-6 col-lg-3">
-          <div className="cyber-card p-3 p-md-4 h-100">
-            <div className="text-secondary small mb-1">Registered Students</div>
+          <div className="cyber-card cyber-card-lift p-3 p-md-4 h-100">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-secondary small">Registered Students</span>
+              <i className="bi bi-people-fill text-light opacity-75" />
+            </div>
             <div className="font-display fs-2 fw-bold text-white">{data.total_registered}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="cyber-card p-3 p-md-4 h-100">
-            <div className="text-secondary small mb-1">Quiz Submissions</div>
+          <div className="cyber-card cyber-card-lift p-3 p-md-4 h-100">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-secondary small">Quiz Submissions</span>
+              <i className="bi bi-send-check-fill text-info" />
+            </div>
             <div className="font-display fs-2 fw-bold text-info">{data.total_submissions}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="cyber-card p-3 p-md-4 h-100">
-            <div className="text-secondary small mb-1">Completed Challenges</div>
+          <div className="cyber-card cyber-card-lift p-3 p-md-4 h-100">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-secondary small">Completed Challenges</span>
+              <i className="bi bi-trophy-fill text-success" />
+            </div>
             <div className="font-display fs-2 fw-bold text-success">{data.completed_count}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="cyber-card p-3 p-md-4 h-100">
-            <div className="text-secondary small mb-1">Not Completed</div>
+          <div className="cyber-card cyber-card-lift p-3 p-md-4 h-100">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-secondary small">Not Completed</span>
+              <i className="bi bi-hourglass-split text-warning" />
+            </div>
             <div className="font-display fs-2 fw-bold text-warning">{data.not_completed_count}</div>
           </div>
         </div>
@@ -260,6 +272,41 @@ export function AdminDashboardPage() {
 
       {activeTab === 'leaderboard' && (
         <>
+          {/* Top-3 Fest Champions Podium */}
+          {data.leaderboard.length > 0 && (
+            <div className="row g-3 mb-4">
+              {data.leaderboard.slice(0, 3).map((leader, idx) => {
+                const rank = idx + 1;
+                const accent = rank === 1 ? '#fbbf24' : rank === 2 ? '#cbd5e1' : '#fb923c';
+                const label = rank === 1 ? 'CHAMPION' : rank === 2 ? 'RUNNER UP' : 'THIRD PLACE';
+                return (
+                  <div key={leader.student_id} className="col-md-4">
+                    <div className={`cr-podium-card cr-podium-${rank} h-100`}>
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <span className="font-mono small fw-bold" style={{ color: accent }}>
+                          <i className="bi bi-trophy-fill me-1" />#{rank} {label}
+                        </span>
+                        <span className="badge bg-primary bg-opacity-25 text-info">{leader.batch}</span>
+                      </div>
+                      <div className="font-display fs-5 fw-bold text-white text-truncate">
+                        {leader.name}
+                      </div>
+                      <div className="font-mono small text-secondary mb-3">
+                        Roll #{leader.roll_number} &bull; {Number(leader.accuracy).toFixed(1).replace(/\.0$/, '')}% accuracy
+                      </div>
+                      <div className="d-flex justify-content-between align-items-baseline pt-2 border-top border-secondary border-opacity-25">
+                        <span className="small text-secondary font-mono">SCORE</span>
+                        <span className="font-display fs-4 fw-bold" style={{ color: accent }}>
+                          {leader.score} <span className="fs-6 text-secondary">/ {leader.total_marks}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Search & Filter */}
           <div className="cyber-card p-3 p-md-4 mb-4">
             <form onSubmit={handleFilterSubmit} className="row g-3 align-items-end">
@@ -307,9 +354,9 @@ export function AdminDashboardPage() {
                 <i className="bi bi-trophy-fill text-info me-2" />
                 Live Leaderboard
               </h5>
-              <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2">
-                <i className="bi bi-broadcast me-1" />
-                {realtimeLive ? 'Supabase Realtime Live' : 'Auto-updating every 5s'}
+              <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 font-mono d-inline-flex align-items-center gap-2">
+                <span className="cr-live-dot" />
+                {realtimeLive ? 'SUPABASE REALTIME LIVE' : 'AUTO-UPDATING EVERY 5S'}
               </span>
             </div>
 

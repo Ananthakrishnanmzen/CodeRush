@@ -12,11 +12,13 @@ export function LevelCompletedPage() {
 
   const [loading, setLoading] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
+  const [unlockProgress, setUnlockProgress] = useState(12);
   const [info, setInfo] = useState<LevelCompletedInfoResponse | null>(null);
 
   useEffect(() => {
     let active = true;
     let timerId: number | undefined;
+    let progressInterval: number | undefined;
 
     async function verifyCompletion() {
       const token = getStudentSessionToken();
@@ -50,9 +52,20 @@ export function LevelCompletedPage() {
         : `CodeRush | Level ${res.level?.number ?? levelNumber} Completed!`;
       setLoading(false);
 
+      const start = Date.now();
+      progressInterval = window.setInterval(() => {
+        if (!active) return;
+        const pct = Math.min(100, Math.round(((Date.now() - start) / 2500) * 100));
+        setUnlockProgress(pct);
+      }, 60);
+
       // 2.5-second celebration before continue button becomes available
       timerId = window.setTimeout(() => {
-        if (active) setUnlocked(true);
+        if (active) {
+          setUnlockProgress(100);
+          setUnlocked(true);
+        }
+        if (progressInterval !== undefined) window.clearInterval(progressInterval);
       }, 2500);
     }
 
@@ -60,6 +73,7 @@ export function LevelCompletedPage() {
     return () => {
       active = false;
       if (timerId !== undefined) window.clearTimeout(timerId);
+      if (progressInterval !== undefined) window.clearInterval(progressInterval);
     };
   }, [levelNumber, navigate]);
 
@@ -67,7 +81,7 @@ export function LevelCompletedPage() {
     return (
       <div className="text-center py-5">
         <div className="spinner-border text-info mb-3" role="status" />
-        <div className="text-secondary small">Verifying level completion...</div>
+        <div className="text-secondary small font-mono">Verifying stage completion...</div>
       </div>
     );
   }
@@ -81,32 +95,42 @@ export function LevelCompletedPage() {
 
       <div className="row justify-content-center align-items-center py-5">
         <div className="col-lg-8 text-center">
-          <div className="cyber-card p-5 position-relative overflow-hidden">
+          <div className="cyber-card p-4 p-md-5 position-relative overflow-hidden">
+            <div className="hero-badge mb-4">
+              <i className="bi bi-check2-circle" />
+              <span>STAGE 0{info.level?.number ?? levelNumber} LOCKED IN</span>
+            </div>
+
             {/* Glowing Energy Portal */}
             <div className="portal-ring mb-4">
               {isFinal ? (
                 <i
-                  className="bi bi-trophy-fill text-info"
-                  style={{ fontSize: '4rem', filter: 'drop-shadow(0 0 18px #22d3ee)' }}
+                  className="bi bi-trophy-fill"
+                  style={{ fontSize: '4.2rem', color: '#fbbf24', filter: 'drop-shadow(0 0 22px #f59e0b)' }}
                 />
               ) : (
                 <i
                   className="bi bi-unlock-fill text-info"
-                  style={{ fontSize: '3.8rem', filter: 'drop-shadow(0 0 18px #22d3ee)' }}
+                  style={{ fontSize: '3.9rem', filter: 'drop-shadow(0 0 20px #00f0ff)' }}
                 />
               )}
             </div>
 
             {isFinal ? (
               <>
-                <h1 className="celebration-title mb-3">CHALLENGE COMPLETED!</h1>
-                <p className="font-display text-info fs-5 letter-spacing-1 mb-4">
-                  ALL 5 LEVELS CONQUERED
+                <h1 className="celebration-title mb-2">CHALLENGE COMPLETED!</h1>
+                <p className="font-mono text-info fs-6 letter-spacing-1 mb-4">
+                  ALL 5 STAGES CONQUERED &bull; EXIT CODE 0
                 </p>
                 {!unlocked ? (
-                  <div className="text-secondary small mb-3">
-                    <span className="spinner-border spinner-border-sm text-info me-2" />
-                    Preparing your victory portal...
+                  <div className="mx-auto" style={{ maxWidth: 340 }}>
+                    <div className="text-secondary small font-mono mb-2">
+                      <span className="spinner-border spinner-border-sm text-info me-2" />
+                      Preparing victory portal... {unlockProgress}%
+                    </div>
+                    <div className="cyber-progress">
+                      <div className="cyber-progress-bar" style={{ width: `${unlockProgress}%` }} />
+                    </div>
                   </div>
                 ) : (
                   <Link
@@ -120,14 +144,19 @@ export function LevelCompletedPage() {
               </>
             ) : (
               <>
-                <h1 className="celebration-title mb-3">LEVEL COMPLETED!</h1>
-                <p className="font-display text-info fs-5 letter-spacing-1 mb-4">
-                  NEXT LEVEL UNLOCKED
+                <h1 className="celebration-title mb-2">LEVEL COMPLETED!</h1>
+                <p className="font-mono text-info fs-6 letter-spacing-1 mb-4">
+                  STAGE 0{nextLevel} PORTAL UNLOCKED
                 </p>
                 {!unlocked ? (
-                  <div className="text-secondary small mb-3">
-                    <span className="spinner-border spinner-border-sm text-info me-2" />
-                    Unlocking Level {nextLevel}...
+                  <div className="mx-auto" style={{ maxWidth: 340 }}>
+                    <div className="text-secondary small font-mono mb-2">
+                      <span className="spinner-border spinner-border-sm text-info me-2" />
+                      Compiling Level {nextLevel}... {unlockProgress}%
+                    </div>
+                    <div className="cyber-progress">
+                      <div className="cyber-progress-bar" style={{ width: `${unlockProgress}%` }} />
+                    </div>
                   </div>
                 ) : (
                   <Link
@@ -135,7 +164,7 @@ export function LevelCompletedPage() {
                     className="btn btn-cyber btn-lg px-5 py-3 btn-pulse-glow animate-fade-up"
                   >
                     <i className="bi bi-arrow-right-circle-fill me-2" />
-                    GO TO NEXT LEVEL
+                    ENTER LEVEL {nextLevel}
                   </Link>
                 )}
               </>
