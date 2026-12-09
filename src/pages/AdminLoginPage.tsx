@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
-import { supabase } from '../lib/supabase';
+import { apiAdminSignIn, apiCheckIsAdmin, isLocalDemoMode } from '../lib/api';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
@@ -21,18 +21,11 @@ export function AdminLoginPage() {
     let active = true;
 
     async function checkAdminSession() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
+      const isAdmin = await apiCheckIsAdmin();
       if (!active) return;
-      if (session) {
-        const { data: isAdmin } = await supabase.rpc('check_is_admin');
-        if (!active) return;
-        if (isAdmin === true) {
-          navigate('/admin', { replace: true });
-          return;
-        }
+      if (isAdmin) {
+        navigate('/admin', { replace: true });
+        return;
       }
       setChecking(false);
     }
@@ -49,20 +42,8 @@ export function AdminLoginPage() {
     setSubmitting(true);
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-
-      if (error || !data.session) {
-        setErrorMsg('Invalid admin credentials or insufficient permissions.');
-        addToast('Invalid admin credentials or insufficient permissions.', 'danger');
-        return;
-      }
-
-      const { data: isAdmin, error: adminErr } = await supabase.rpc('check_is_admin');
-      if (adminErr || isAdmin !== true) {
-        await supabase.auth.signOut();
+      const ok = await apiAdminSignIn(email, password);
+      if (!ok) {
         setErrorMsg('Invalid admin credentials or insufficient permissions.');
         addToast('Invalid admin credentials or insufficient permissions.', 'danger');
         return;
@@ -97,9 +78,32 @@ export function AdminLoginPage() {
             </div>
             <h2 className="font-display fw-bold text-white mb-1">CodeRush Admin</h2>
             <p className="text-secondary small mb-0">
-              Sign in with your Supabase Admin email and password.
+              {isLocalDemoMode
+                ? 'Sign in with the local preview admin credentials below.'
+                : 'Sign in with your Supabase Admin email and password.'}
             </p>
           </div>
+
+          {isLocalDemoMode && (
+            <div className="p-3 rounded-3 mb-3 font-mono small" style={{ background: 'rgba(0, 240, 255, 0.08)', border: '1px solid rgba(0, 240, 255, 0.28)' }}>
+              <div className="d-flex justify-content-between align-items-center gap-2">
+                <div>
+                  <div className="text-info fw-semibold">Local Preview Credentials</div>
+                  <div className="text-light-emphasis">admin@coderush.local / admin123</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-info py-1 px-2"
+                  onClick={() => {
+                    setEmail('admin@coderush.local');
+                    setPassword('admin123');
+                  }}
+                >
+                  Fill
+                </button>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit}>
             {errorMsg && (

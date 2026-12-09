@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiGetStudentState } from '../lib/api';
 import { clearStudentSessionToken, getStudentSessionToken } from '../lib/studentSession';
-import { supabase } from '../lib/supabase';
-import type { StudentStateResponse } from '../types';
 
 export function ArenaRedirectPage() {
   const navigate = useNavigate();
@@ -17,15 +16,12 @@ export function ArenaRedirectPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('get_student_state', {
-        p_session_token: token,
-      });
+      const state = await apiGetStudentState(token);
 
       if (!active) return;
 
-      const state = data as StudentStateResponse | null;
-      if (error || !state?.authenticated) {
-        if (!error) clearStudentSessionToken();
+      if (!state.authenticated) {
+        clearStudentSessionToken();
         navigate('/register', { replace: true });
         return;
       }

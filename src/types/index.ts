@@ -26,18 +26,26 @@ export interface LevelInfo {
   question_type: QuestionType;
 }
 
+export interface SampleTestCase {
+  order_num: number;
+  input_data: string;
+  expected_output: string;
+}
+
 export interface PublicQuestion {
   id: number;
   order_num: number;
   question_type: QuestionType;
   question_text: string;
   code_snippet: string;
+  image_url: string;
   option_a: string;
   option_b: string;
   option_c: string;
   option_d: string;
   starter_code: string;
   marks: number;
+  sample_test_cases?: SampleTestCase[];
 }
 
 export interface AdminQuestion extends PublicQuestion {
@@ -107,6 +115,7 @@ export interface StudentCodeAnswerItem {
   question_order: number;
   question_text: string;
   submitted_code: string;
+  reference_answer?: string;
   marks_obtained: number;
   max_marks: number;
   review_status: string;

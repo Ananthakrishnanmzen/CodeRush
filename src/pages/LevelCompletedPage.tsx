@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ConfettiCanvas } from '../components/ConfettiCanvas';
+import { apiGetLevelCompletedInfo } from '../lib/api';
 import { clearStudentSessionToken, getStudentSessionToken } from '../lib/studentSession';
-import { supabase } from '../lib/supabase';
 import type { LevelCompletedInfoResponse } from '../types';
 
 export function LevelCompletedPage() {
@@ -27,16 +27,12 @@ export function LevelCompletedPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('get_level_completed_info', {
-        p_session_token: token,
-        p_level_number: levelNumber,
-      });
+      const res = await apiGetLevelCompletedInfo(token, levelNumber);
 
       if (!active) return;
 
-      const res = data as LevelCompletedInfoResponse | null;
-      if (error || !res || res.status === 'unauthenticated') {
-        if (!error) clearStudentSessionToken();
+      if (res.status === 'unauthenticated') {
+        clearStudentSessionToken();
         navigate('/register', { replace: true });
         return;
       }

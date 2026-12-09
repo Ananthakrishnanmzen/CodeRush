@@ -1,14 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
+import { apiGetStudentState, apiRegisterStudent } from '../lib/api';
 import {
   clearStudentSessionToken,
   getStudentSessionToken,
   parseRegistrationRpcError,
   setStudentSessionToken,
 } from '../lib/studentSession';
-import { supabase } from '../lib/supabase';
-import type { StudentStateResponse } from '../types';
 
 interface FormErrors {
   name?: string;
@@ -46,21 +45,16 @@ export function RegisterPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('get_student_state', {
-        p_session_token: token,
-      });
+      const state = await apiGetStudentState(token);
 
       if (!active) return;
 
-      const state = data as StudentStateResponse | null;
-      if (!error && state?.authenticated) {
+      if (state.authenticated) {
         navigate('/quiz', { replace: true });
         return;
       }
 
-      if (!error && state && !state.authenticated) {
-        clearStudentSessionToken();
-      }
+      clearStudentSessionToken();
       setCheckingSession(false);
     }
 
@@ -110,32 +104,21 @@ export function RegisterPage() {
     setSubmitting(true);
 
     try {
-      const { data, error } = await supabase.rpc('register_student', {
-        p_name: name.trim(),
-        p_roll_number: rollNumber.trim(),
-        p_batch: batch,
-        p_email: email.trim().toLowerCase(),
+      const payload = await apiRegisterStudent({
+        name: name.trim(),
+        rollNumber: rollNumber.trim(),
+        batch,
+        email: email.trim().toLowerCase(),
       });
-
-      if (error) {
-        const parsed = parseRegistrationRpcError(error.message);
-        setErrors({ [parsed.field]: parsed.message });
-        addToast('Please fix the errors highlighted below.', 'danger');
-        return;
-      }
-
-      const payload = data as {
-        session_token: string;
-        student: { name: string };
-      };
 
       setStudentSessionToken(payload.session_token);
       addToast(`Welcome to CodeRush, ${payload.student.name}! Level 1 is unlocked.`, 'success');
       navigate('/quiz/level/1', { replace: true });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to register right now.';
-      setErrors({ general: message });
-      addToast(message, 'danger');
+      const rawMessage = err instanceof Error ? err.message : 'Unable to register right now.';
+      const parsed = parseRegistrationRpcError(rawMessage);
+      setErrors({ [parsed.field]: parsed.message });
+      addToast('Please fix the errors highlighted below.', 'danger');
     } finally {
       setSubmitting(false);
     }

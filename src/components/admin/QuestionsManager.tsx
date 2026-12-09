@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { supabase } from '../../lib/supabase';
+import { apiDeleteQuestion, apiGetLevelsAndQuestions, apiSaveQuestion } from '../../lib/api';
 import type { AdminQuestion, LevelInfo } from '../../types';
 
 interface QuestionDraft {
@@ -10,6 +10,7 @@ interface QuestionDraft {
   question_type: 'MCQ' | 'SHORT_ANSWER' | 'CODE';
   question_text: string;
   code_snippet: string;
+  image_url: string;
   option_a: string;
   option_b: string;
   option_c: string;
@@ -32,28 +33,15 @@ export function QuestionsManager() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [levelsRes, questionsRes] = await Promise.all([
-      supabase.from('levels').select('*').order('number', { ascending: true }),
-      supabase
-        .from('questions')
-        .select('*')
-        .order('level_id', { ascending: true })
-        .order('order_num', { ascending: true })
-        .order('id', { ascending: true }),
-    ]);
-
-    if (levelsRes.error) {
-      addToast(levelsRes.error.message, 'danger');
-    } else {
-      setLevels((levelsRes.data as LevelInfo[]) ?? []);
+    try {
+      const res = await apiGetLevelsAndQuestions();
+      setLevels(res.levels);
+      setQuestions(res.questions);
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Unable to load questions.', 'danger');
+    } finally {
+      setLoading(false);
     }
-
-    if (questionsRes.error) {
-      addToast(questionsRes.error.message, 'danger');
-    } else {
-      setQuestions((questionsRes.data as AdminQuestion[]) ?? []);
-    }
-    setLoading(false);
   }, [addToast]);
 
   useEffect(() => {
@@ -75,6 +63,7 @@ export function QuestionsManager() {
       question_type: activeLevel.question_type,
       question_text: '',
       code_snippet: '',
+      image_url: '',
       option_a: '',
       option_b: '',
       option_c: '',
@@ -106,6 +95,7 @@ export function QuestionsManager() {
         question_type: editingDraft.question_type,
         question_text: editingDraft.question_text.trim(),
         code_snippet: editingDraft.code_snippet,
+        image_url: editingDraft.image_url.trim(),
         option_a: editingDraft.option_a,
         option_b: editingDraft.option_b,
         option_c: editingDraft.option_c,
@@ -118,14 +108,7 @@ export function QuestionsManager() {
         marks: Math.max(0, Number(editingDraft.marks) || 1),
       };
 
-      const { error } = editingDraft.id
-        ? await supabase.from('questions').update(payload).eq('id', editingDraft.id)
-        : await supabase.from('questions').insert(payload);
-
-      if (error) {
-        addToast(error.message, 'danger');
-        return;
-      }
+      await apiSaveQuestion(payload, editingDraft.id);
 
       addToast(
         editingDraft.id ? 'Question updated successfully.' : 'Question added successfully.',
@@ -133,6 +116,8 @@ export function QuestionsManager() {
       );
       setEditingDraft(null);
       await loadData();
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Failed to save question.', 'danger');
     } finally {
       setSaving(false);
     }
@@ -142,13 +127,13 @@ export function QuestionsManager() {
     if (!window.confirm(`Delete Level ${selectedLevelNum} Q${q.order_num}? This also removes related student answers.`)) {
       return;
     }
-    const { error } = await supabase.from('questions').delete().eq('id', q.id);
-    if (error) {
-      addToast(error.message, 'danger');
-      return;
+    try {
+      await apiDeleteQuestion(q.id);
+      addToast('Question deleted.', 'info');
+      await loadData();
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Delete failed.', 'danger');
     }
-    addToast('Question deleted.', 'info');
-    await loadData();
   };
 
   if (loading) {
@@ -271,17 +256,33 @@ export function QuestionsManager() {
             </div>
 
             {editingDraft.question_type !== 'CODE' && (
-              <div className="col-12">
-                <label className="form-label small text-secondary">Code Snippet (optional)</label>
-                <textarea
-                  rows={4}
-                  className="form-control cyber-input font-mono"
-                  value={editingDraft.code_snippet}
-                  onChange={(e) =>
-                    setEditingDraft({ ...editingDraft, code_snippet: e.target.value })
-                  }
-                />
-              </div>
+              <>
+                <div className="col-12">
+                  <label className="form-label small text-secondary">Code Snippet (optional)</label>
+                  <textarea
+                    rows={4}
+                    className="form-control cyber-input font-mono"
+                    value={editingDraft.code_snippet}
+                    onChange={(e) =>
+                      setEditingDraft({ ...editingDraft, code_snippet: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="col-12">
+                  <label className="form-label small text-secondary">
+                    Flowchart / Diagram Image URL (optional, e.g. /flowcharts/l3_q1.svg)
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control cyber-input font-mono"
+                    placeholder="/flowcharts/l3_q1.svg"
+                    value={editingDraft.image_url}
+                    onChange={(e) =>
+                      setEditingDraft({ ...editingDraft, image_url: e.target.value })
+                    }
+                  />
+                </div>
+              </>
             )}
 
             {editingDraft.question_type === 'MCQ' && (
@@ -362,17 +363,32 @@ export function QuestionsManager() {
             )}
 
             {editingDraft.question_type === 'CODE' && (
-              <div className="col-12">
-                <label className="form-label small text-secondary">Starter C Code</label>
-                <textarea
-                  rows={6}
-                  className="form-control cyber-input font-mono"
-                  value={editingDraft.starter_code}
-                  onChange={(e) =>
-                    setEditingDraft({ ...editingDraft, starter_code: e.target.value })
-                  }
-                />
-              </div>
+              <>
+                <div className="col-12">
+                  <label className="form-label small text-secondary">Starter C Code</label>
+                  <textarea
+                    rows={5}
+                    className="form-control cyber-input font-mono"
+                    value={editingDraft.starter_code}
+                    onChange={(e) =>
+                      setEditingDraft({ ...editingDraft, starter_code: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="col-12">
+                  <label className="form-label small text-secondary">
+                    Official Reference Solution (visible to Admins only)
+                  </label>
+                  <textarea
+                    rows={4}
+                    className="form-control cyber-input font-mono"
+                    value={editingDraft.expected_output}
+                    onChange={(e) =>
+                      setEditingDraft({ ...editingDraft, expected_output: e.target.value })
+                    }
+                  />
+                </div>
+              </>
             )}
           </div>
 
@@ -413,6 +429,12 @@ export function QuestionsManager() {
                   <div className="text-white fw-medium" style={{ whiteSpace: 'pre-line' }}>
                     {q.question_text}
                   </div>
+                  {q.image_url && (
+                    <div className="small text-info font-mono mt-1">
+                      <i className="bi bi-diagram-3 me-1" />
+                      {q.image_url}
+                    </div>
+                  )}
                   {q.question_type === 'MCQ' && (
                     <div className="small text-secondary mt-1">
                       A: {q.option_a} &bull; B: {q.option_b} &bull; C: {q.option_c} &bull; D:{' '}

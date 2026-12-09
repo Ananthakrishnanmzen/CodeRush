@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { supabase } from '../../lib/supabase';
+import { apiDeleteStudent, apiGetAllStudents } from '../../lib/api';
 import type { RegisteredStudentRow } from '../../types';
 
 interface StudentsManagerProps {
@@ -16,17 +16,14 @@ export function StudentsManager({ onMutated }: StudentsManagerProps) {
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('students')
-      .select('id, name, roll_number, batch, email, registered_at, final_results(total_score, total_marks, is_completed)')
-      .order('registered_at', { ascending: false });
-
-    if (error) {
-      addToast(error.message, 'danger');
-    } else {
-      setStudents((data as RegisteredStudentRow[]) ?? []);
+    try {
+      const data = await apiGetAllStudents();
+      setStudents(data);
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Unable to load students.', 'danger');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [addToast]);
 
   useEffect(() => {
@@ -42,14 +39,14 @@ export function StudentsManager({ onMutated }: StudentsManagerProps) {
       return;
     }
 
-    const { error } = await supabase.from('students').delete().eq('id', student.id);
-    if (error) {
-      addToast(error.message, 'danger');
-      return;
+    try {
+      await apiDeleteStudent(student.id);
+      addToast(`Removed ${student.name} (${student.roll_number}).`, 'info');
+      await loadStudents();
+      onMutated();
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Failed to delete student.', 'danger');
     }
-    addToast(`Removed ${student.name} (${student.roll_number}).`, 'info');
-    await loadStudents();
-    onMutated();
   };
 
   const filtered = students.filter((s) => {

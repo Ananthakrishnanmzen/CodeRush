@@ -4,8 +4,15 @@ import { CodeReviewModal } from '../components/admin/CodeReviewModal';
 import { QuestionsManager } from '../components/admin/QuestionsManager';
 import { StudentsManager } from '../components/admin/StudentsManager';
 import { useToast } from '../context/ToastContext';
+import {
+  apiAdminSignOut,
+  apiCheckIsAdmin,
+  apiGetAdminDashboard,
+  apiGetAllStudents,
+  isLocalDemoMode,
+} from '../lib/api';
 import { supabase } from '../lib/supabase';
-import type { AdminDashboardData, RegisteredStudentRow } from '../types';
+import type { AdminDashboardData } from '../types';
 
 type AdminTab = 'leaderboard' | 'questions' | 'students';
 
@@ -39,21 +46,10 @@ export function AdminDashboardPage() {
     let active = true;
 
     async function verifyAdmin() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!active) return;
-      if (!session) {
-        navigate('/admin/login', { replace: true });
-        return;
-      }
-
-      const { data: isAdmin, error } = await supabase.rpc('check_is_admin');
+      const isAdmin = await apiCheckIsAdmin();
       if (!active) return;
 
-      if (error || isAdmin !== true) {
-        await supabase.auth.signOut();
+      if (!isAdmin) {
         addToast('Admin authentication required.', 'warning');
         navigate('/admin/login', { replace: true });
         return;
@@ -69,13 +65,11 @@ export function AdminDashboardPage() {
   }, [navigate, addToast]);
 
   const fetchDashboard = useCallback(async () => {
-    const { data: rpcData, error } = await supabase.rpc('get_admin_dashboard', {
-      p_search: searchQuery.trim(),
-      p_batch: batchFilter.trim().toUpperCase(),
-    });
-
-    if (!error && rpcData) {
-      setData(rpcData as AdminDashboardData);
+    try {
+      const rpcData = await apiGetAdminDashboard(searchQuery, batchFilter);
+      setData(rpcData);
+    } catch {
+      // Ignore transient refresh errors
     }
   }, [searchQuery, batchFilter]);
 
@@ -84,9 +78,17 @@ export function AdminDashboardPage() {
     void fetchDashboard();
   }, [authChecked, fetchDashboard]);
 
-  // Supabase Realtime subscription + fallback interval for live updates
+  // Supabase Realtime subscription (live mode) + fallback interval
   useEffect(() => {
     if (!authChecked) return;
+
+    if (isLocalDemoMode) {
+      setRealtimeLive(false);
+      const localId = window.setInterval(() => {
+        void fetchDashboard();
+      }, 2500);
+      return () => window.clearInterval(localId);
+    }
 
     const channel = supabase
       .channel('coderush-admin-live')
@@ -117,7 +119,7 @@ export function AdminDashboardPage() {
   }, [authChecked, fetchDashboard]);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await apiAdminSignOut();
     addToast('You have been logged out of the CodeRush Admin Portal.', 'info');
     navigate('/admin/login', { replace: true });
   };
@@ -125,19 +127,9 @@ export function AdminDashboardPage() {
   const handleExportExcel = async () => {
     setExporting(true);
     try {
-      const { data: students, error } = await supabase
-        .from('students')
-        .select('id, name, roll_number, batch, email, registered_at, final_results(total_score, total_marks, is_completed)')
-        .order('batch', { ascending: true })
-        .order('roll_number', { ascending: true });
-
-      if (error) {
-        addToast(`Excel export failed: ${error.message}`, 'danger');
-        return;
-      }
-
+      const students = await apiGetAllStudents();
       const { exportResultsToExcel } = await import('../lib/excelExport');
-      await exportResultsToExcel((students as RegisteredStudentRow[]) ?? []);
+      await exportResultsToExcel(students);
       addToast('Downloaded CodeRush_Student_Results.xlsx', 'success');
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Excel export failed.', 'danger');
@@ -356,7 +348,11 @@ export function AdminDashboardPage() {
               </h5>
               <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 font-mono d-inline-flex align-items-center gap-2">
                 <span className="cr-live-dot" />
-                {realtimeLive ? 'SUPABASE REALTIME LIVE' : 'AUTO-UPDATING EVERY 5S'}
+                {isLocalDemoMode
+                  ? 'LOCAL PREVIEW SYNC'
+                  : realtimeLive
+                    ? 'SUPABASE REALTIME LIVE'
+                    : 'AUTO-UPDATING EVERY 5S'}
               </span>
             </div>
 

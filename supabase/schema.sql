@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.questions (
   question_type TEXT NOT NULL DEFAULT 'MCQ' CHECK (question_type IN ('MCQ', 'SHORT_ANSWER', 'CODE')),
   question_text TEXT NOT NULL,
   code_snippet TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
   option_a TEXT NOT NULL DEFAULT '',
   option_b TEXT NOT NULL DEFAULT '',
   option_c TEXT NOT NULL DEFAULT '',
@@ -99,6 +100,7 @@ CREATE TABLE IF NOT EXISTS public.final_results (
 );
 
 CREATE INDEX IF NOT EXISTS idx_questions_level_order ON public.questions(level_id, order_num, id);
+ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_student_answers_student ON public.student_answers(student_id);
 CREATE INDEX IF NOT EXISTS idx_student_answers_question ON public.student_answers(question_id);
 CREATE INDEX IF NOT EXISTS idx_level_completions_student ON public.level_completions(student_id);
@@ -539,12 +541,31 @@ BEGIN
         'question_type', q.question_type,
         'question_text', q.question_text,
         'code_snippet', q.code_snippet,
+        'image_url', q.image_url,
         'option_a', q.option_a,
         'option_b', q.option_b,
         'option_c', q.option_c,
         'option_d', q.option_d,
         'starter_code', q.starter_code,
-        'marks', q.marks
+        'marks', q.marks,
+        'sample_test_cases', CASE
+          WHEN q.question_type = 'CODE' THEN COALESCE(
+            (
+              SELECT jsonb_agg(
+                jsonb_build_object(
+                  'order_num', tc.order_num,
+                  'input_data', tc.input_data,
+                  'expected_output', tc.expected_output
+                )
+                ORDER BY tc.order_num, tc.id
+              )
+              FROM public.coding_test_cases tc
+              WHERE tc.question_id = q.id
+            ),
+            '[]'::JSONB
+          )
+          ELSE '[]'::JSONB
+        END
       )
       ORDER BY q.order_num, q.id
     ),
@@ -980,6 +1001,7 @@ BEGIN
         'question_order', q.order_num,
         'question_text', q.question_text,
         'submitted_code', sa.submitted_answer,
+        'reference_answer', q.expected_output,
         'marks_obtained', sa.marks_obtained,
         'max_marks', q.marks,
         'review_status', sa.review_status

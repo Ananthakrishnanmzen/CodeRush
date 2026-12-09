@@ -1,68 +1,51 @@
 # CodeRush — React + Supabase Edition
 
-A 5-level C Programming Coding Challenge web app organized by **SOURCE** (Santhigiri Outreach for Upskilling, Research, Creativity and Exploration), built with **React + Vite + TypeScript + Supabase** — with **no custom backend server**.
+A 5-level HackerRank-style C Programming Coding Challenge web app organized by **SOURCE** (Santhigiri Outreach for Upskilling, Research, Creativity and Exploration), built with **React + Vite + TypeScript + Supabase** — **no custom backend server**.
 
 ---
 
-## Architecture (No Backend Required)
+## Try Immediately on Localhost (Zero Setup)
 
-- **Frontend:** React 19, Vite, TypeScript, React Router, Bootstrap 5 (cyber dark theme), ExcelJS (client-side `.xlsx` report generation).
-- **Database & Server-Side Logic:** Supabase PostgreSQL with Row Level Security (RLS) + `SECURITY DEFINER` RPC functions:
-  - Answer keys (`correct_option`, `expected_output`, `accepted_answers`) are **never sent to the browser**.
-  - Level progression (`1 → 5`), duplicate-submission prevention, MCQ & short-answer grading, and score calculation run atomically inside PostgreSQL.
-  - Student sessions use a 256-bit cryptographic session token hashed with SHA-256 in Postgres (avoids Supabase Auth per-IP signup rate limits when 50+ college lab students register simultaneously on the same Wi-Fi).
-  - Admin authentication uses Supabase Auth (email/password) verified against `public.admin_users`.
-  - Live Leaderboard updates automatically via **Supabase Realtime** (with a 5s fallback refresh).
-
----
-
-## Quick Setup Guide
-
-### 1. Create a Supabase Project
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql).
-3. In **SQL Editor**, run [`supabase/seed.sql`](supabase/seed.sql) to populate all 5 levels and 30 predefined C programming questions.
-
-### 2. Create Your First Admin Account
-1. In Supabase Dashboard, go to **Authentication → Users → Add user → Create new user** (enter your admin email & password and check **Auto Confirm User**).
-2. In **SQL Editor**, grant that user admin access:
-   ```sql
-   INSERT INTO public.admin_users (user_id, email)
-   SELECT id, email FROM auth.users WHERE email = 'admin@example.com'
-   ON CONFLICT (user_id) DO NOTHING;
-   ```
-
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env` and fill in your credentials from **Supabase Dashboard → Project Settings → API**:
-
-```env
-VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-```
-
-### 4. Run Locally
 ```bash
 npm install
 npm run dev
 ```
 
-### 5. Deploy (Vercel / Netlify / Cloudflare Pages)
-- Build command: `npm run build`
-- Output directory: `dist`
-- Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in your hosting provider's environment variables.
-- SPA rewrites are already included via `vercel.json` and `public/_redirects`.
+When `.env` is not configured, CodeRush automatically runs in **Local Preview Mode** (stored in browser `localStorage`) so you can test the entire app right away:
+- Full coding fest intro splash → Home → Live Competitor Pass registration
+- All 5 HackerRank split-pane levels (including the **8 Level 3 Flowchart SVG diagrams** and **Level 5 C IDE**)
+- Admin Portal (`/admin/login`) with local demo credentials (`admin@coderush.local` / `admin123`), Top-3 Podium, Level 5 Code Review with Official Reference Solutions, Questions Manager, and Excel `.xlsx` download.
+
+As soon as you provide `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (in local `.env` or in **Vercel Environment Variables**), the app automatically switches to **live `supabase.co`**.
 
 ---
 
-## Routes
+## Connect to Live Supabase (`supabase.co`) & Deploy on Vercel
 
-| Route | Purpose |
-| --- | --- |
-| `/` | CodeRush Landing Page |
-| `/register` | Student Registration (Name, Roll Number, Batch `BCA A` / `BCA B`, Email) |
-| `/quiz` | Auto-redirects student to their next unlocked level or completion screen |
-| `/quiz/level/:levelNumber` | Sequential Levels 1–5 (MCQs, Output Prediction, C Coding Finale) |
-| `/quiz/level/:levelNumber/completed` | Celebration screen with confetti & energy portal (scores stay hidden) |
-| `/results/my-result` | Challenge submission confirmation page |
-| `/admin/login` | Admin Portal login (Supabase Auth) |
-| `/admin` | Live Leaderboard, Level 5 Code Review Modal, Excel `.xlsx` Export, Questions Manager & Students Manager |
+### 1. Set Up Supabase (`supabase.co`)
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql).
+3. In **SQL Editor**, run [`supabase/seed.sql`](supabase/seed.sql) to populate all 5 levels and 30 questions (Levels 1, 2, 4, 5 from your question bank + Level 3 flowchart questions).
+4. Create an admin account under **Authentication → Users → Add user** (check **Auto Confirm User**), then promote it in **SQL Editor**:
+   ```sql
+   INSERT INTO public.admin_users (user_id, email)
+   SELECT id, email FROM auth.users WHERE email = 'admin@example.com'
+   ON CONFLICT (user_id) DO NOTHING;
+   ```
+5. Copy your **Project URL** (`https://<project-ref>.supabase.co`) and **anon / public key** from **Project Settings → API**.
+
+### 2. Connect Locally (Optional)
+Create `.env` in the project root (copy from `.env.example`):
+```env
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+Restart `npm run dev` — Local Preview Mode turns off automatically and all data goes live to `supabase.co`.
+
+### 3. Deploy on Vercel (Live with `supabase.co`)
+1. Push this repository to GitHub and import it in [vercel.com](https://vercel.com).
+2. Framework Preset: **Vite** (`npm run build`, output directory `dist` — SPA routes are preconfigured in `vercel.json`).
+3. Under **Project Settings → Environment Variables**, add:
+   - `VITE_SUPABASE_URL` = `https://<your-project-ref>.supabase.co`
+   - `VITE_SUPABASE_ANON_KEY` = `<your-supabase-anon-key>`
+4. Click **Deploy**. Your Vercel deployment will automatically connect directly to `supabase.co` (with RLS, server-side grading RPCs, and Realtime live leaderboard).

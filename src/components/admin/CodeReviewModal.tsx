@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { supabase } from '../../lib/supabase';
+import { apiGetStudentCodeAnswers, apiGradeStudentCode } from '../../lib/api';
 import type { StudentCodeAnswersResponse } from '../../types';
 import { CCodeBlock } from '../CCodeBlock';
 
@@ -32,26 +32,22 @@ export function CodeReviewModal({ studentId, onClose, onGraded }: CodeReviewModa
       setError('');
       setPayload(null);
 
-      const { data, error: rpcErr } = await supabase.rpc('get_student_code_answers', {
-        p_student_id: studentId,
-      });
+      try {
+        const res = await apiGetStudentCodeAnswers(studentId!);
+        if (!active) return;
 
-      if (!active) return;
-
-      if (rpcErr || !data) {
-        setError(rpcErr?.message || 'Failed to load code answers.');
-        setLoading(false);
-        return;
+        setPayload(res);
+        const initScores: Record<string, number> = {};
+        res.answers.forEach((ans) => {
+          initScores[String(ans.answer_id)] = Number(ans.marks_obtained) || 0;
+        });
+        setScores(initScores);
+      } catch (err) {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load code answers.');
+      } finally {
+        if (active) setLoading(false);
       }
-
-      const res = data as StudentCodeAnswersResponse;
-      setPayload(res);
-      const initScores: Record<string, number> = {};
-      res.answers.forEach((ans) => {
-        initScores[String(ans.answer_id)] = Number(ans.marks_obtained) || 0;
-      });
-      setScores(initScores);
-      setLoading(false);
     }
 
     void loadCodeAnswers();
@@ -67,19 +63,12 @@ export function CodeReviewModal({ studentId, onClose, onGraded }: CodeReviewModa
     e.preventDefault();
     setSaving(true);
     try {
-      const { error: rpcErr } = await supabase.rpc('grade_student_code', {
-        p_student_id: studentId,
-        p_scores: scores,
-      });
-
-      if (rpcErr) {
-        setError(rpcErr.message);
-        return;
-      }
-
+      await apiGradeStudentCode(studentId, scores);
       addToast(`Saved Level 5 code evaluation for ${payload?.name ?? 'student'}.`, 'success');
       onGraded();
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save score.');
     } finally {
       setSaving(false);
     }
@@ -174,13 +163,25 @@ export function CodeReviewModal({ studentId, onClose, onGraded }: CodeReviewModa
                             <span style={{ background: '#f59e0b' }} />
                             <span style={{ background: '#10b981' }} />
                           </div>
-                          <span className="font-mono text-info">solution_{ans.question_order}.c</span>
+                          <span className="font-mono text-info">student_solution_{ans.question_order}.c</span>
                         </div>
                         <CCodeBlock
                           code={ans.submitted_code || '// No code submitted'}
                           maxHeight={260}
                         />
                       </div>
+
+                      {ans.reference_answer && (
+                        <details className="mb-3">
+                          <summary className="small font-mono text-success cursor-pointer user-select-none mb-2">
+                            <i className="bi bi-check2-circle me-1" />
+                            View Official Reference Solution
+                          </summary>
+                          <div className="code-window border-success border-opacity-50">
+                            <CCodeBlock code={ans.reference_answer} maxHeight={180} />
+                          </div>
+                        </details>
+                      )}
 
                       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <span className="small text-light fw-semibold">Assign Score:</span>

@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isLocalDemoMode } from '../lib/api';
+import { resetLocalDemoData } from '../lib/localDemoStore';
 import { ParticlesCanvas } from './ParticlesCanvas';
 
 export function Layout({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
-  const { toasts, dismissToast } = useToast();
+  const { toasts, addToast, dismissToast } = useToast();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const isActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
@@ -83,18 +85,32 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <main className="cr-main-wrapper py-4 py-md-5">
         <div className="container">
-          {!isSupabaseConfigured && (
-            <div className="alert alert-warning cyber-card border-warning border-opacity-50 text-light mb-4" role="alert">
-              <div className="d-flex align-items-start gap-2">
-                <i className="bi bi-exclamation-triangle-fill text-warning fs-5 mt-1" />
-                <div>
-                  <div className="fw-semibold text-warning mb-1">Supabase Credentials Not Configured</div>
-                  <div className="small text-light-emphasis">
-                    Copy <code>.env.example</code> to <code>.env</code> and set <code>VITE_SUPABASE_URL</code> and{' '}
-                    <code>VITE_SUPABASE_ANON_KEY</code>, then run <code>supabase/schema.sql</code> and{' '}
-                    <code>supabase/seed.sql</code> in your Supabase SQL Editor.
-                  </div>
+          {isLocalDemoMode && (
+            <div className="alert cyber-card border-info border-opacity-40 text-light mb-4 py-2 px-3" role="status">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div className="d-flex align-items-center gap-2 small">
+                  <span className="badge bg-info bg-opacity-15 text-info border border-info border-opacity-40 font-mono">
+                    LOCAL PREVIEW MODE
+                  </span>
+                  <span className="text-light-emphasis">
+                    Running locally in your browser with all 5 levels &amp; 30 challenges. Add{' '}
+                    <code>VITE_SUPABASE_URL</code> &amp; <code>VITE_SUPABASE_ANON_KEY</code> in{' '}
+                    <code>.env</code> or Vercel to switch automatically to live <strong>supabase.co</strong>.
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-info py-0 px-2 font-mono"
+                  style={{ fontSize: '0.74rem' }}
+                  onClick={() => {
+                    resetLocalDemoData();
+                    addToast('Local preview session & demo data reset.', 'info');
+                    navigate('/register', { replace: true });
+                  }}
+                >
+                  <i className="bi bi-arrow-counterclockwise me-1" />
+                  Reset Demo
+                </button>
               </div>
             </div>
           )}

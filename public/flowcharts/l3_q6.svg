@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 580" width="580" height="580">
+  <defs>
+    <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+    </marker>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <rect width="580" height="580" rx="16" fill="#050a18"/>
+  <rect width="580" height="580" rx="16" fill="url(#grid)"/>
+
+  <!-- START -->
+  <rect x="210" y="18" width="160" height="40" rx="20" fill="#052e22" stroke="#10b981" stroke-width="2.2"/>
+  <text x="290" y="43" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="15" font-weight="700">START</text>
+  <line x1="290" y1="58" x2="290" y2="82" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+
+  <!-- INIT -->
+  <rect x="115" y="86" width="350" height="48" rx="8" fill="#0c1a36" stroke="#38bdf8" stroke-width="2"/>
+  <text x="290" y="108" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="14" font-weight="600">a = 12, b = 25, c = 19</text>
+  <text x="290" y="126" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="14" font-weight="600">max = a</text>
+  <line x1="290" y1="134" x2="290" y2="162" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+
+  <!-- DECISION 1: b > max ? -->
+  <polygon points="290,166 384,206 290,246 196,206" fill="#1b1440" stroke="#a78bfa" stroke-width="2.2"/>
+  <text x="290" y="211" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="15" font-weight="700">b &gt; max ?</text>
+
+  <!-- YES right -> max = b -->
+  <line x1="384" y1="206" x2="432" y2="206" stroke="#10b981" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="406" y="198" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="11" font-weight="700">YES</text>
+  <rect x="436" y="185" width="112" height="42" rx="8" fill="#0c1a36" stroke="#10b981" stroke-width="2"/>
+  <text x="492" y="211" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="700">max = b</text>
+  <polyline points="492,227 492,268 296,268" fill="none" stroke="#10b981" stroke-width="1.8" marker-end="url(#arr-green)"/>
+
+  <!-- NO down -->
+  <line x1="290" y1="246" x2="290" y2="290" stroke="#fb7185" stroke-width="2" marker-end="url(#arr-rose)"/>
+  <text x="272" y="266" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="11" font-weight="700">NO</text>
+
+  <!-- DECISION 2: c > max ? -->
+  <polygon points="290,294 384,334 290,374 196,334" fill="#1b1440" stroke="#f59e0b" stroke-width="2.2"/>
+  <text x="290" y="339" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="15" font-weight="700">c &gt; max ?</text>
+
+  <!-- YES right -> max = c -->
+  <line x1="384" y1="334" x2="432" y2="334" stroke="#10b981" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="406" y="326" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="11" font-weight="700">YES</text>
+  <rect x="436" y="313" width="112" height="42" rx="8" fill="#0c1a36" stroke="#10b981" stroke-width="2"/>
+  <text x="492" y="339" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="700">max = c</text>
+  <polyline points="492,355 492,402 296,402" fill="none" stroke="#10b981" stroke-width="1.8" marker-end="url(#arr-green)"/>
+
+  <!-- NO down to Print max -->
+  <line x1="290" y1="374" x2="290" y2="424" stroke="#fb7185" stroke-width="2" marker-end="url(#arr-rose)"/>
+  <text x="272" y="396" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="11" font-weight="700">NO</text>
+
+  <!-- OUTPUT -->
+  <polygon points="215,428 380,428 365,474 200,474" fill="#082438" stroke="#00f0ff" stroke-width="2.2"/>
+  <text x="290" y="456" text-anchor="middle" fill="#67e8f9" font-family="monospace" font-size="16" font-weight="700">Print max</text>
+  <line x1="290" y1="474" x2="290" y2="512" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+
+  <!-- END -->
+  <rect x="215" y="516" width="150" height="42" rx="21" fill="#3b0d1b" stroke="#f43f5e" stroke-width="2.2"/>
+  <text x="290" y="542" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="15" font-weight="700">END</text>
+</svg>

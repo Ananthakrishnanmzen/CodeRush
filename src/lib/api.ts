@@ -1,0 +1,312 @@
+import type {
+  AdminDashboardData,
+  AdminQuestion,
+  LevelCompletedInfoResponse,
+  LevelInfo,
+  LevelQuestionsResponse,
+  RegisteredStudentRow,
+  StudentCodeAnswersResponse,
+  StudentStateResponse,
+  SubmitLevelResponse,
+} from '../types';
+import {
+  demoAdminSignIn,
+  demoAdminSignOut,
+  demoDeleteQuestion,
+  demoDeleteStudent,
+  demoGetAdminDashboard,
+  demoGetAllStudents,
+  demoGetLevelCompletedInfo,
+  demoGetLevelQuestions,
+  demoGetLevelsAndQuestions,
+  demoGetStudentCodeAnswers,
+  demoGetStudentState,
+  demoGradeStudentCode,
+  demoIsAdminSignedIn,
+  demoRegisterStudent,
+  demoSaveQuestion,
+  demoSubmitLevel,
+} from './localDemoStore';
+import { isSupabaseConfigured, supabase } from './supabase';
+
+export const isLocalDemoMode = !isSupabaseConfigured;
+
+// ----------------------------------------------------------------------------
+// STUDENT API
+// ----------------------------------------------------------------------------
+
+export async function apiRegisterStudent(params: {
+  name: string;
+  rollNumber: string;
+  batch: string;
+  email: string;
+}): Promise<{ session_token: string; student: { name: string } }> {
+  if (isLocalDemoMode) {
+    return demoRegisterStudent(params.name, params.rollNumber, params.batch, params.email);
+  }
+
+  const { data, error } = await supabase.rpc('register_student', {
+    p_name: params.name,
+    p_roll_number: params.rollNumber,
+    p_batch: params.batch,
+    p_email: params.email,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Registration failed.');
+  }
+
+  return data as { session_token: string; student: { name: string } };
+}
+
+export async function apiGetStudentState(token: string): Promise<StudentStateResponse> {
+  if (isLocalDemoMode) {
+    return demoGetStudentState(token);
+  }
+
+  const { data, error } = await supabase.rpc('get_student_state', {
+    p_session_token: token,
+  });
+
+  if (error || !data) {
+    return { authenticated: false };
+  }
+  return data as StudentStateResponse;
+}
+
+export async function apiGetLevelQuestions(
+  token: string,
+  levelNumber: number
+): Promise<LevelQuestionsResponse> {
+  if (isLocalDemoMode) {
+    return demoGetLevelQuestions(token, levelNumber);
+  }
+
+  const { data, error } = await supabase.rpc('get_level_questions', {
+    p_session_token: token,
+    p_level_number: levelNumber,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Unable to load level questions.');
+  }
+  return data as LevelQuestionsResponse;
+}
+
+export async function apiSubmitLevel(
+  token: string,
+  levelNumber: number,
+  answers: Record<string, string>
+): Promise<SubmitLevelResponse> {
+  if (isLocalDemoMode) {
+    return demoSubmitLevel(token, levelNumber, answers);
+  }
+
+  const { data, error } = await supabase.rpc('submit_level', {
+    p_session_token: token,
+    p_level_number: levelNumber,
+    p_answers: answers,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Submission failed. Please try again.');
+  }
+  return data as SubmitLevelResponse;
+}
+
+export async function apiGetLevelCompletedInfo(
+  token: string,
+  levelNumber: number
+): Promise<LevelCompletedInfoResponse> {
+  if (isLocalDemoMode) {
+    return demoGetLevelCompletedInfo(token, levelNumber);
+  }
+
+  const { data, error } = await supabase.rpc('get_level_completed_info', {
+    p_session_token: token,
+    p_level_number: levelNumber,
+  });
+
+  if (error || !data) {
+    return { status: 'unauthenticated' };
+  }
+  return data as LevelCompletedInfoResponse;
+}
+
+// ----------------------------------------------------------------------------
+// ADMIN AUTH & DASHBOARD API
+// ----------------------------------------------------------------------------
+
+export async function apiCheckIsAdmin(): Promise<boolean> {
+  if (isLocalDemoMode) {
+    return demoIsAdminSignedIn();
+  }
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return false;
+
+  const { data: isAdmin, error } = await supabase.rpc('check_is_admin');
+  return !error && isAdmin === true;
+}
+
+export async function apiAdminSignIn(email: string, password: string): Promise<boolean> {
+  if (isLocalDemoMode) {
+    return demoAdminSignIn(email, password);
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error || !data.session) return false;
+
+  const { data: isAdmin, error: adminErr } = await supabase.rpc('check_is_admin');
+  if (adminErr || isAdmin !== true) {
+    await supabase.auth.signOut();
+    return false;
+  }
+  return true;
+}
+
+export async function apiAdminSignOut(): Promise<void> {
+  if (isLocalDemoMode) {
+    demoAdminSignOut();
+    return;
+  }
+  await supabase.auth.signOut();
+}
+
+export async function apiGetAdminDashboard(
+  search = '',
+  batch = ''
+): Promise<AdminDashboardData> {
+  if (isLocalDemoMode) {
+    return demoGetAdminDashboard(search, batch);
+  }
+
+  const { data, error } = await supabase.rpc('get_admin_dashboard', {
+    p_search: search.trim(),
+    p_batch: batch.trim().toUpperCase(),
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Unable to load dashboard.');
+  }
+  return data as AdminDashboardData;
+}
+
+export async function apiGetStudentCodeAnswers(
+  studentId: number
+): Promise<StudentCodeAnswersResponse> {
+  if (isLocalDemoMode) {
+    return demoGetStudentCodeAnswers(studentId);
+  }
+
+  const { data, error } = await supabase.rpc('get_student_code_answers', {
+    p_student_id: studentId,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Failed to load code answers.');
+  }
+  return data as StudentCodeAnswersResponse;
+}
+
+export async function apiGradeStudentCode(
+  studentId: number,
+  scores: Record<string, number>
+): Promise<void> {
+  if (isLocalDemoMode) {
+    demoGradeStudentCode(studentId, scores);
+    return;
+  }
+
+  const { error } = await supabase.rpc('grade_student_code', {
+    p_student_id: studentId,
+    p_scores: scores,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function apiGetAllStudents(): Promise<RegisteredStudentRow[]> {
+  if (isLocalDemoMode) {
+    return demoGetAllStudents();
+  }
+
+  const { data, error } = await supabase
+    .from('students')
+    .select(
+      'id, name, roll_number, batch, email, registered_at, final_results(total_score, total_marks, is_completed)'
+    )
+    .order('registered_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return (data as RegisteredStudentRow[]) ?? [];
+}
+
+export async function apiDeleteStudent(studentId: number): Promise<void> {
+  if (isLocalDemoMode) {
+    demoDeleteStudent(studentId);
+    return;
+  }
+
+  const { error } = await supabase.from('students').delete().eq('id', studentId);
+  if (error) throw new Error(error.message);
+}
+
+export async function apiGetLevelsAndQuestions(): Promise<{
+  levels: LevelInfo[];
+  questions: AdminQuestion[];
+}> {
+  if (isLocalDemoMode) {
+    return demoGetLevelsAndQuestions();
+  }
+
+  const [levelsRes, questionsRes] = await Promise.all([
+    supabase.from('levels').select('*').order('number', { ascending: true }),
+    supabase
+      .from('questions')
+      .select('*')
+      .order('level_id', { ascending: true })
+      .order('order_num', { ascending: true })
+      .order('id', { ascending: true }),
+  ]);
+
+  if (levelsRes.error) throw new Error(levelsRes.error.message);
+  if (questionsRes.error) throw new Error(questionsRes.error.message);
+
+  return {
+    levels: (levelsRes.data as LevelInfo[]) ?? [],
+    questions: (questionsRes.data as AdminQuestion[]) ?? [],
+  };
+}
+
+export async function apiSaveQuestion(
+  payload: Omit<AdminQuestion, 'id'>,
+  existingId?: number
+): Promise<void> {
+  if (isLocalDemoMode) {
+    demoSaveQuestion(payload, existingId);
+    return;
+  }
+
+  const { error } = existingId
+    ? await supabase.from('questions').update(payload).eq('id', existingId)
+    : await supabase.from('questions').insert(payload);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function apiDeleteQuestion(questionId: number): Promise<void> {
+  if (isLocalDemoMode) {
+    demoDeleteQuestion(questionId);
+    return;
+  }
+
+  const { error } = await supabase.from('questions').delete().eq('id', questionId);
+  if (error) throw new Error(error.message);
+}

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 550" width="580" height="550">
+  <defs>
+    <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+    </marker>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <rect width="580" height="550" rx="16" fill="#050a18"/>
+  <rect width="580" height="550" rx="16" fill="url(#grid)"/>
+
+  <!-- START -->
+  <rect x="210" y="20" width="160" height="42" rx="21" fill="#052e22" stroke="#10b981" stroke-width="2.2"/>
+  <text x="290" y="46" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="16" font-weight="700">START</text>
+  <line x1="290" y1="62" x2="290" y2="92" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+
+  <!-- INPUT N = 15 -->
+  <polygon points="205,96 390,96 375,142 190,142" fill="#082438" stroke="#00f0ff" stroke-width="2.2"/>
+  <text x="290" y="124" text-anchor="middle" fill="#67e8f9" font-family="monospace" font-size="16" font-weight="700">Input N = 15</text>
+  <line x1="290" y1="142" x2="290" y2="174" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+
+  <!-- DECISION 1: N % 3 == 0 ? -->
+  <polygon points="290,178 400,224 290,270 180,224" fill="#1b1440" stroke="#a78bfa" stroke-width="2.2"/>
+  <text x="290" y="229" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="15" font-weight="700">N % 3 == 0 ?</text>
+
+  <!-- NO branch right -> Print NONE -->
+  <polyline points="400,224 495,224 495,356" fill="none" stroke="#fb7185" stroke-width="2.2" marker-end="url(#arr-rose)"/>
+  <rect x="424" y="198" width="38" height="20" rx="5" fill="#3b0d1b" stroke="#fb7185"/>
+  <text x="443" y="212" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="11" font-weight="700">NO</text>
+
+  <polygon points="434,360 562,360 548,408 420,408" fill="#082438" stroke="#00f0ff" stroke-width="2"/>
+  <text x="491" y="389" text-anchor="middle" fill="#67e8f9" font-family="monospace" font-size="13" font-weight="700">Print "NONE"</text>
+
+  <!-- YES branch left -> DECISION 2 -->
+  <polyline points="180,224 165,224 165,274" fill="none" stroke="#10b981" stroke-width="2.2" marker-end="url(#arr-green)"/>
+  <rect x="112" y="200" width="44" height="20" rx="5" fill="#052e22" stroke="#10b981"/>
+  <text x="134" y="214" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="11" font-weight="700">YES</text>
+
+  <!-- DECISION 2: N % 5 == 0 ? -->
+  <polygon points="165,278 272,320 165,362 58,320" fill="#1b1440" stroke="#f59e0b" stroke-width="2.2"/>
+  <text x="165" y="325" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="14" font-weight="700">N % 5 == 0 ?</text>
+
+  <!-- YES -> Print FIZZBUZZ -->
+  <line x1="58" y1="320" x2="58" y2="386" stroke="#10b981" stroke-width="2" marker-end="url(#arr-green)"/>
+  <rect x="64" y="346" width="42" height="20" rx="5" fill="#052e22" stroke="#10b981"/>
+  <text x="85" y="360" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="11" font-weight="700">YES</text>
+
+  <polygon points="24,390 184,390 170,438 10,438" fill="#082438" stroke="#10b981" stroke-width="2.2"/>
+  <text x="97" y="419" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="13" font-weight="700">Print "FIZZBUZZ"</text>
+
+  <!-- NO -> Print FIZZ -->
+  <polyline points="272,320 315,320 315,386" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#arr-rose)"/>
+  <rect x="276" y="294" width="36" height="20" rx="5" fill="#3b0d1b" stroke="#fb7185"/>
+  <text x="294" y="308" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="11" font-weight="700">NO</text>
+
+  <polygon points="246,390 388,390 374,438 232,438" fill="#082438" stroke="#00f0ff" stroke-width="2"/>
+  <text x="310" y="419" text-anchor="middle" fill="#67e8f9" font-family="monospace" font-size="13" font-weight="700">Print "FIZZ"</text>
+
+  <!-- Merge lines to END -->
+  <polyline points="97,438 97,464 290,464 290,486" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr-cyan)"/>
+  <polyline points="310,438 310,464 290,464" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+  <polyline points="491,408 491,464 290,464" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+
+  <!-- END -->
+  <rect x="215" y="490" width="150" height="42" rx="21" fill="#3b0d1b" stroke="#f43f5e" stroke-width="2.2"/>
+  <text x="290" y="516" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="16" font-weight="700">END</text>
+</svg>

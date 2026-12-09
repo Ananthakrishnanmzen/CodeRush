@@ -4,15 +4,9 @@ import { LevelCode } from '../components/quiz/LevelCode';
 import { LevelMcq } from '../components/quiz/LevelMcq';
 import { LevelShort } from '../components/quiz/LevelShort';
 import { useToast } from '../context/ToastContext';
+import { apiGetLevelQuestions, apiSubmitLevel } from '../lib/api';
 import { clearStudentSessionToken, getStudentSessionToken } from '../lib/studentSession';
-import { supabase } from '../lib/supabase';
-import type {
-  LevelInfo,
-  LevelQuestionsResponse,
-  PublicQuestion,
-  StudentProfile,
-  SubmitLevelResponse,
-} from '../types';
+import type { LevelInfo, PublicQuestion, StudentProfile } from '../types';
 
 export function LevelPage() {
   const { levelNumber: rawParam } = useParams();
@@ -43,20 +37,17 @@ export function LevelPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('get_level_questions', {
-        p_session_token: token,
-        p_level_number: levelNumber,
-      });
-
-      if (!active) return;
-
-      if (error || !data) {
-        addToast(error?.message || 'Unable to load level questions.', 'danger');
+      let res;
+      try {
+        res = await apiGetLevelQuestions(token, levelNumber);
+      } catch (err) {
+        if (!active) return;
+        addToast(err instanceof Error ? err.message : 'Unable to load level questions.', 'danger');
         setLoading(false);
         return;
       }
 
-      const res = data as LevelQuestionsResponse;
+      if (!active) return;
 
       if (res.status === 'unauthenticated') {
         clearStudentSessionToken();
@@ -111,18 +102,7 @@ export function LevelPage() {
 
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('submit_level', {
-        p_session_token: token,
-        p_level_number: levelNumber,
-        p_answers: answers,
-      });
-
-      if (error || !data) {
-        addToast(error?.message || 'Submission failed. Please try again.', 'danger');
-        return;
-      }
-
-      const res = data as SubmitLevelResponse;
+      const res = await apiSubmitLevel(token, levelNumber, answers);
       if (res.status === 'ok') {
         navigate(`/quiz/level/${levelNumber}/completed`, { replace: true });
         return;
@@ -146,6 +126,8 @@ export function LevelPage() {
 
       addToast('Your session expired. Please register again.', 'warning');
       navigate('/register', { replace: true });
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Submission failed. Please try again.', 'danger');
     } finally {
       setSubmitting(false);
     }
