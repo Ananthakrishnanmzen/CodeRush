@@ -1305,9 +1305,9 @@ body::before {
 }
 
 .hr-flowchart-viewport {
-  padding: 1rem;
+  padding: 0.85rem;
   overflow: auto;
-  max-height: 460px;
+  max-height: 490px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -1315,7 +1315,9 @@ body::before {
 }
 
 .hr-flowchart-img {
-  max-width: 100%;
+  width: 100%;
+  max-height: 455px;
+  object-fit: contain;
   height: auto;
   border-radius: 10px;
   transition: transform 0.2s ease;
