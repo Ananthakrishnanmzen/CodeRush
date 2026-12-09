@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}CodeRush | C Programming Coding Challenge{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5 text-center animate-fade-up">
+  <div class="row justify-content-center">
+    <div class="col-lg-10 col-xl-9">
+      <div class="hero-badge mb-4">
+        <i class="bi bi-cpu-fill"></i>
+        <span>C PROGRAMMING CODING CHALLENGE</span>
+      </div>
+
+      <h1 class="hero-title mb-3">CodeRush</h1>
+      <p class="lead text-light-emphasis fs-5 mx-auto mb-4" style="max-width: 720px;">
+        Enter the ultimate 5-level C programming arena. Test your fundamentals, conquer output predictions,
+        and compile live C solutions under pressure.
+      </p>
+
+      <div class="d-flex justify-content-center gap-3 mb-5">
+        <a href="{% url 'students:register' %}" class="btn btn-cyber btn-lg px-5 py-3">
+          <i class="bi bi-lightning-charge-fill me-2"></i>START CHALLENGE
+        </a>
+      </div>
+
+      <!-- Organizer Section -->
+      <div class="source-banner mx-auto mb-5" style="max-width: 780px;">
+        <div class="text-uppercase small fw-bold text-info letter-spacing-1 mb-1">
+          <i class="bi bi-stars me-1"></i>Organized by SOURCE
+        </div>
+        <div class="font-display fs-5 fw-bold text-white mb-1">SOURCE</div>
+        <div class="text-light-emphasis small">
+          Santhigiri Outreach for Upskilling, Research, Creativity and Exploration
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Event Information Section -->
+  <div class="row g-4 mt-1 justify-content-center text-start">
+    <div class="col-md-4">
+      <div class="cyber-card p-4 h-100">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="cr-brand-icon"><i class="bi bi-layers-fill"></i></div>
+          <h5 class="font-display mb-0 text-white">5 Progressive Levels</h5>
+        </div>
+        <p class="text-secondary mb-0 small">
+          Unlock each stage sequentially from C fundamentals and pointers to output prediction and live C coding.
+        </p>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="cyber-card p-4 h-100">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="cr-brand-icon"><i class="bi bi-check2-circle"></i></div>
+          <h5 class="font-display mb-0 text-white">30 Questions &bull; 30 Marks</h5>
+        </div>
+        <p class="text-secondary mb-0 small">
+          25 MCQs across Levels 1&ndash;3, 3 output-prediction challenges in Level 4, and 2 live C programs in Level 5.
+        </p>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="cyber-card p-4 h-100">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="cr-brand-icon"><i class="bi bi-code-slash"></i></div>
+          <h5 class="font-display mb-0 text-white">C Coding Finale</h5>
+        </div>
+        <p class="text-secondary mb-0 small">
+          Level 5 challenges you to write real C programs evaluated by the organizing team.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
