@@ -37,6 +37,11 @@ export function LevelCompletedPage() {
         return;
       }
 
+      if (res.status === 'disqualified') {
+        navigate('/disqualified', { replace: true });
+        return;
+      }
+
       if (res.status !== 'ok') {
         navigate('/quiz', { replace: true });
         return;

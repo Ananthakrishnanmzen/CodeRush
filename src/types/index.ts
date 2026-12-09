@@ -16,6 +16,9 @@ export interface StudentStateResponse {
   completed_levels?: number[];
   next_unlocked_level?: number | null;
   is_completed?: boolean;
+  is_disqualified?: boolean;
+  violation_count?: number;
+  disqualification_reason?: string;
 }
 
 export interface LevelInfo {
@@ -56,25 +59,43 @@ export interface AdminQuestion extends PublicQuestion {
 }
 
 export interface LevelQuestionsResponse {
-  status: 'ok' | 'unauthenticated' | 'challenge_completed' | 'already_completed' | 'locked' | 'not_found';
+  status:
+    | 'ok'
+    | 'unauthenticated'
+    | 'disqualified'
+    | 'challenge_completed'
+    | 'already_completed'
+    | 'locked'
+    | 'not_found';
   student?: StudentProfile;
   level?: LevelInfo;
   questions?: PublicQuestion[];
   next_unlocked_level?: number | null;
+  violation_count?: number;
+  disqualification_reason?: string;
   message?: string;
 }
 
 export interface SubmitLevelResponse {
-  status: 'ok' | 'unauthenticated' | 'challenge_completed' | 'already_completed' | 'locked' | 'not_found';
+  status:
+    | 'ok'
+    | 'unauthenticated'
+    | 'disqualified'
+    | 'challenge_completed'
+    | 'already_completed'
+    | 'locked'
+    | 'not_found';
   level_number?: number;
   is_final?: boolean;
   next_level_number?: number | null;
   next_unlocked_level?: number | null;
+  violation_count?: number;
+  disqualification_reason?: string;
   message?: string;
 }
 
 export interface LevelCompletedInfoResponse {
-  status: 'ok' | 'unauthenticated' | 'not_found' | 'not_completed';
+  status: 'ok' | 'unauthenticated' | 'disqualified' | 'not_found' | 'not_completed';
   student?: Omit<StudentProfile, 'email'>;
   level?: {
     number: number;
@@ -82,6 +103,33 @@ export interface LevelCompletedInfoResponse {
   };
   is_final?: boolean;
   next_level_number?: number | null;
+}
+
+export interface RecordViolationResponse {
+  status: 'ok' | 'unauthenticated';
+  violation_count: number;
+  max_violations: number;
+  is_disqualified: boolean;
+  disqualification_reason: string;
+}
+
+export interface AntiCheatLogItem {
+  id: number;
+  level_number: number | null;
+  violation_type: string;
+  details: string;
+  created_at: string;
+}
+
+export interface StudentViolationsResponse {
+  student_id: number;
+  name: string;
+  roll_number: string;
+  batch: BatchOption;
+  is_disqualified: boolean;
+  violation_count: number;
+  disqualification_reason: string;
+  logs: AntiCheatLogItem[];
 }
 
 export interface LeaderboardRow {
@@ -97,7 +145,10 @@ export interface LeaderboardRow {
   incorrect_answers: number;
   accuracy: number;
   is_completed: boolean;
-  status: 'Completed' | 'In Progress';
+  is_disqualified?: boolean;
+  violation_count?: number;
+  disqualification_reason?: string;
+  status: 'Completed' | 'In Progress' | 'Disqualified';
   has_code: boolean;
   code_status: 'Not Submitted' | 'Pending Review' | 'Reviewed';
 }
@@ -107,6 +158,7 @@ export interface AdminDashboardData {
   total_submissions: number;
   completed_count: number;
   not_completed_count: number;
+  disqualified_count?: number;
   leaderboard: LeaderboardRow[];
 }
 
@@ -136,6 +188,9 @@ export interface RegisteredStudentRow {
   batch: BatchOption;
   email: string;
   registered_at: string;
+  is_disqualified?: boolean;
+  violation_count?: number;
+  disqualification_reason?: string;
   final_results:
     | {
         total_score: number;

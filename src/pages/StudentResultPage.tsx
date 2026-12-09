@@ -34,9 +34,18 @@ export function StudentResultPage() {
         return;
       }
 
+      if (state.is_disqualified) {
+        navigate('/disqualified', { replace: true });
+        return;
+      }
+
       if (!state.is_completed) {
         navigate('/quiz', { replace: true });
         return;
+      }
+
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
       }
 
       setStudent(state.student);

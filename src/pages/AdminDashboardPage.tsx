@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CodeReviewModal } from '../components/admin/CodeReviewModal';
 import { QuestionsManager } from '../components/admin/QuestionsManager';
 import { StudentsManager } from '../components/admin/StudentsManager';
+import { ViolationLogModal } from '../components/admin/ViolationLogModal';
 import { useToast } from '../context/ToastContext';
 import {
   apiAdminSignOut,
@@ -36,6 +37,7 @@ export function AdminDashboardPage() {
   const [exporting, setExporting] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [reviewStudentId, setReviewStudentId] = useState<number | null>(null);
+  const [violationStudentId, setViolationStudentId] = useState<number | null>(null);
 
   useEffect(() => {
     document.title = 'CodeRush | Admin Dashboard';
@@ -102,6 +104,9 @@ export function AdminDashboardPage() {
         void fetchDashboard();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'student_answers' }, () => {
+        void fetchDashboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'anti_cheat_logs' }, () => {
         void fetchDashboard();
       })
       .subscribe((status) => {
@@ -226,10 +231,17 @@ export function AdminDashboardPage() {
         <div className="col-6 col-lg-3">
           <div className="cyber-card cyber-card-lift p-3 p-md-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="text-secondary small">Not Completed</span>
-              <i className="bi bi-hourglass-split text-warning" />
+              <span className="text-secondary small">Not Completed / Disq.</span>
+              <i className="bi bi-shield-exclamation text-danger" />
             </div>
-            <div className="font-display fs-2 fw-bold text-warning">{data.not_completed_count}</div>
+            <div className="font-display fs-2 fw-bold text-warning">
+              {data.not_completed_count}
+              {(data.disqualified_count ?? 0) > 0 && (
+                <span className="fs-6 text-danger ms-2 font-mono">
+                  ({data.disqualified_count} disq)
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -264,10 +276,13 @@ export function AdminDashboardPage() {
 
       {activeTab === 'leaderboard' && (
         <>
-          {/* Top-3 Fest Champions Podium */}
-          {data.leaderboard.length > 0 && (
+          {/* Top-3 Fest Champions Podium (excludes disqualified accounts) */}
+          {data.leaderboard.some((r) => !r.is_disqualified) && (
             <div className="row g-3 mb-4">
-              {data.leaderboard.slice(0, 3).map((leader, idx) => {
+              {data.leaderboard
+                .filter((r) => !r.is_disqualified)
+                .slice(0, 3)
+                .map((leader, idx) => {
                 const rank = idx + 1;
                 const accent = rank === 1 ? '#fbbf24' : rank === 2 ? '#cbd5e1' : '#fb923c';
                 const label = rank === 1 ? 'CHAMPION' : rank === 2 ? 'RUNNER UP' : 'THIRD PLACE';
@@ -371,13 +386,20 @@ export function AdminDashboardPage() {
                     <th>Correct / Incorrect</th>
                     <th>Accuracy</th>
                     <th>Status</th>
+                    <th>Proctoring</th>
                     <th>Code Review</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.leaderboard.map((row) => (
                     <tr key={row.student_id}>
-                      <td className="font-display fw-bold text-info">#{row.rank}</td>
+                      <td className="font-display fw-bold text-info">
+                        {row.is_disqualified ? (
+                          <span className="text-danger">DQ</span>
+                        ) : (
+                          `#${row.rank}`
+                        )}
+                      </td>
                       <td className="fw-semibold text-white">{row.name}</td>
                       <td className="font-mono text-light">{row.roll_number}</td>
                       <td>
@@ -386,7 +408,11 @@ export function AdminDashboardPage() {
                         </span>
                       </td>
                       <td className="font-display fw-bold text-white">
-                        {row.score} / {row.total_marks}
+                        {row.is_disqualified ? (
+                          <span className="text-danger">0 / {row.total_marks}</span>
+                        ) : (
+                          `${row.score} / ${row.total_marks}`
+                        )}
                       </td>
                       <td className="small">
                         <span className="text-success">{row.correct_answers}</span> /{' '}
@@ -394,7 +420,9 @@ export function AdminDashboardPage() {
                       </td>
                       <td>{Number(row.accuracy).toFixed(2).replace(/\.00$/, '')}%</td>
                       <td>
-                        {row.is_completed ? (
+                        {row.is_disqualified ? (
+                          <span className="badge bg-danger text-white">Disqualified</span>
+                        ) : row.is_completed ? (
                           <span className="badge bg-success bg-opacity-20 text-success">
                             Completed
                           </span>
@@ -403,6 +431,22 @@ export function AdminDashboardPage() {
                             In Progress
                           </span>
                         )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`btn btn-sm font-mono ${
+                            row.is_disqualified
+                              ? 'btn-danger'
+                              : (row.violation_count ?? 0) > 0
+                                ? 'btn-outline-warning'
+                                : 'btn-outline-success'
+                          }`}
+                          onClick={() => setViolationStudentId(row.student_id)}
+                        >
+                          <i className="bi bi-shield-check me-1" />
+                          {row.violation_count ?? 0}/3
+                        </button>
                       </td>
                       <td>
                         {row.has_code ? (
@@ -427,7 +471,7 @@ export function AdminDashboardPage() {
 
                   {data.leaderboard.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="text-center text-secondary py-4">
+                      <td colSpan={10} className="text-center text-secondary py-4">
                         No quiz submissions yet. Live results will appear here automatically.
                       </td>
                     </tr>
@@ -447,6 +491,12 @@ export function AdminDashboardPage() {
         studentId={reviewStudentId}
         onClose={() => setReviewStudentId(null)}
         onGraded={() => void fetchDashboard()}
+      />
+
+      <ViolationLogModal
+        studentId={violationStudentId}
+        onClose={() => setViolationStudentId(null)}
+        onUpdated={() => void fetchDashboard()}
       />
     </div>
   );

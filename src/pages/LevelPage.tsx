@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { AntiCheatGuard } from '../components/quiz/AntiCheatGuard';
 import { LevelCode } from '../components/quiz/LevelCode';
 import { LevelMcq } from '../components/quiz/LevelMcq';
 import { LevelShort } from '../components/quiz/LevelShort';
@@ -19,6 +20,7 @@ export function LevelPage() {
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [level, setLevel] = useState<LevelInfo | null>(null);
   const [questions, setQuestions] = useState<PublicQuestion[]>([]);
+  const [violationCount, setViolationCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +58,17 @@ export function LevelPage() {
         return;
       }
 
+      if (res.status === 'disqualified') {
+        navigate('/disqualified', {
+          replace: true,
+          state: {
+            reason: res.disqualification_reason,
+            violations: res.violation_count,
+          },
+        });
+        return;
+      }
+
       if (res.status === 'challenge_completed') {
         navigate('/results/my-result', { replace: true });
         return;
@@ -83,6 +96,7 @@ export function LevelPage() {
       setStudent(res.student);
       setLevel(res.level);
       setQuestions(res.questions ?? []);
+      setViolationCount(res.violation_count ?? 0);
       document.title = `CodeRush | Level ${res.level.number} - ${res.level.title}`;
       setLoading(false);
     }
@@ -105,6 +119,17 @@ export function LevelPage() {
       const res = await apiSubmitLevel(token, levelNumber, answers);
       if (res.status === 'ok') {
         navigate(`/quiz/level/${levelNumber}/completed`, { replace: true });
+        return;
+      }
+
+      if (res.status === 'disqualified') {
+        navigate('/disqualified', {
+          replace: true,
+          state: {
+            reason: res.disqualification_reason,
+            violations: res.violation_count,
+          },
+        });
         return;
       }
 
@@ -142,8 +167,8 @@ export function LevelPage() {
     );
   }
 
-  if (level.question_type === 'MCQ') {
-    return (
+  const stageElement =
+    level.question_type === 'MCQ' ? (
       <LevelMcq
         key={level.number}
         student={student}
@@ -152,11 +177,7 @@ export function LevelPage() {
         submitting={submitting}
         onSubmit={handleSubmitLevel}
       />
-    );
-  }
-
-  if (level.question_type === 'SHORT_ANSWER') {
-    return (
+    ) : level.question_type === 'SHORT_ANSWER' ? (
       <LevelShort
         key={level.number}
         student={student}
@@ -165,17 +186,25 @@ export function LevelPage() {
         submitting={submitting}
         onSubmit={handleSubmitLevel}
       />
+    ) : (
+      <LevelCode
+        key={level.number}
+        student={student}
+        level={level}
+        questions={questions}
+        submitting={submitting}
+        onSubmit={handleSubmitLevel}
+      />
     );
-  }
 
   return (
-    <LevelCode
-      key={level.number}
+    <AntiCheatGuard
       student={student}
-      level={level}
-      questions={questions}
+      levelNumber={level.number}
+      initialViolations={violationCount}
       submitting={submitting}
-      onSubmit={handleSubmitLevel}
-    />
+    >
+      {stageElement}
+    </AntiCheatGuard>
   );
 }

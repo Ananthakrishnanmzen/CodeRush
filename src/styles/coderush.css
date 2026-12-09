@@ -1345,3 +1345,123 @@ body::before {
   padding: 0.9rem 1.15rem;
 }
 
+/* ============================================================================
+   ANTI-CHEAT PROCTORING SHIELD, WATERMARK & PRINT BLOCK
+   ============================================================================ */
+
+@media print {
+  html,
+  body,
+  #root {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+.ac-protected-zone {
+  position: relative;
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.ac-protected-zone img {
+  -webkit-user-drag: none !important;
+  -webkit-touch-callout: none !important;
+  user-select: none !important;
+}
+
+.ac-protected-zone input,
+.ac-protected-zone textarea {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
+.ac-blurred-content {
+  filter: blur(28px) brightness(0.15) !important;
+  opacity: 0.08 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+.ac-watermark-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  align-items: center;
+  justify-items: center;
+  opacity: 0.075;
+}
+
+.ac-watermark-item {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #38bdf8;
+  transform: rotate(-24deg);
+  white-space: nowrap;
+  letter-spacing: 0.08em;
+}
+
+.ac-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  background: rgba(8, 15, 34, 0.92);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+}
+
+.ac-status-bar.warn {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(45, 28, 6, 0.88);
+}
+
+.ac-status-bar.danger {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: rgba(56, 8, 22, 0.92);
+}
+
+.ac-curtain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(3, 5, 13, 0.985);
+  backdrop-filter: blur(22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.ac-alert-card {
+  width: min(560px, 95vw);
+  background: linear-gradient(155deg, rgba(35, 9, 20, 0.96), rgba(9, 13, 28, 0.98));
+  border: 2px solid rgba(244, 63, 94, 0.75);
+  border-radius: 22px;
+  padding: 2rem;
+  box-shadow: 0 24px 80px rgba(244, 63, 94, 0.25);
+  text-align: center;
+}
+
+.ac-gate-card {
+  width: min(620px, 95vw);
+  background: linear-gradient(155deg, rgba(10, 18, 42, 0.96), rgba(4, 8, 22, 0.98));
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  border-radius: 22px;
+  padding: 2rem;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75), 0 0 36px rgba(0, 240, 255, 0.14);
+}
+
+

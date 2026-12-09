@@ -13,6 +13,7 @@ export async function exportResultsToExcel(students: RegisteredStudentRow[]): Pr
     'Email',
     'Score',
     'Total Marks',
+    'Violations',
     'Completion Status',
   ];
 
@@ -47,15 +48,20 @@ export async function exportResultsToExcel(students: RegisteredStudentRow[]): Pr
     return a.roll_number.localeCompare(b.roll_number, undefined, { numeric: true });
   });
 
-  const centerCols = new Set([1, 4, 6, 7, 8]);
+  const centerCols = new Set([1, 4, 6, 7, 8, 9]);
 
   sorted.forEach((student, idx) => {
     const fr = Array.isArray(student.final_results)
       ? student.final_results[0]
       : student.final_results;
-    const score = fr ? fr.total_score : 0;
+    const score = student.is_disqualified ? 0 : fr ? fr.total_score : 0;
     const totalMarks = fr ? fr.total_marks : 30;
-    const status = fr && fr.is_completed ? 'Completed' : 'Not Completed';
+    const violations = student.violation_count ?? 0;
+    const status = student.is_disqualified
+      ? 'Disqualified'
+      : fr && fr.is_completed
+        ? 'Completed'
+        : 'Not Completed';
 
     const row = sheet.addRow([
       idx + 1,
@@ -65,6 +71,7 @@ export async function exportResultsToExcel(students: RegisteredStudentRow[]): Pr
       student.email,
       score,
       totalMarks,
+      violations,
       status,
     ]);
 

@@ -26,6 +26,11 @@ export function ArenaRedirectPage() {
         return;
       }
 
+      if (state.is_disqualified) {
+        navigate('/disqualified', { replace: true });
+        return;
+      }
+
       if (state.is_completed || state.next_unlocked_level == null) {
         navigate('/results/my-result', { replace: true });
         return;

@@ -1,15 +1,18 @@
 import type {
   AdminDashboardData,
   AdminQuestion,
+  AntiCheatLogItem,
   BatchOption,
   LevelCompletedInfoResponse,
   LevelInfo,
   LevelQuestionsResponse,
   PublicQuestion,
+  RecordViolationResponse,
   RegisteredStudentRow,
   SampleTestCase,
   StudentCodeAnswersResponse,
   StudentStateResponse,
+  StudentViolationsResponse,
   SubmitLevelResponse,
 } from '../types';
 
@@ -23,7 +26,15 @@ interface DemoStudent {
   batch: BatchOption;
   email: string;
   session_token: string;
+  is_disqualified?: boolean;
+  disqualified_at?: string | null;
+  disqualification_reason?: string;
+  violation_count?: number;
   registered_at: string;
+}
+
+interface DemoAntiCheatLog extends AntiCheatLogItem {
+  student_id: number;
 }
 
 interface DemoQuestion extends AdminQuestion {
@@ -69,6 +80,7 @@ interface DemoDatabase {
     question: number;
     answer: number;
     completion: number;
+    log?: number;
   };
   levels: LevelInfo[];
   questions: DemoQuestion[];
@@ -76,6 +88,7 @@ interface DemoDatabase {
   answers: DemoStudentAnswer[];
   completions: DemoLevelCompletion[];
   finalResults: DemoFinalResult[];
+  antiCheatLogs?: DemoAntiCheatLog[];
 }
 
 const DEFAULT_LEVELS: LevelInfo[] = [
@@ -450,6 +463,10 @@ export function demoRegisterStudent(
     batch,
     email: cleanEmail,
     session_token: token,
+    is_disqualified: false,
+    disqualified_at: null,
+    disqualification_reason: '',
+    violation_count: 0,
     registered_at: new Date().toISOString(),
   };
 
@@ -504,6 +521,9 @@ export function demoGetStudentState(token: string): StudentStateResponse {
     completed_levels: completedLevels,
     next_unlocked_level: nextLevel,
     is_completed: Boolean(fr?.is_completed) || nextLevel === null,
+    is_disqualified: Boolean(student.is_disqualified),
+    violation_count: student.violation_count ?? 0,
+    disqualification_reason: student.disqualification_reason ?? '',
   };
 }
 
@@ -511,6 +531,14 @@ export function demoGetLevelQuestions(token: string, levelNumber: number): Level
   const db = loadDb();
   const student = db.students.find((s) => s.session_token === token);
   if (!student) return { status: 'unauthenticated' };
+
+  if (student.is_disqualified) {
+    return {
+      status: 'disqualified',
+      violation_count: student.violation_count ?? 3,
+      disqualification_reason: student.disqualification_reason ?? '',
+    };
+  }
 
   const fr = db.finalResults.find((f) => f.student_id === student.id);
   if (fr?.is_completed) return { status: 'challenge_completed' };
@@ -552,6 +580,7 @@ export function demoGetLevelQuestions(token: string, levelNumber: number): Level
 
   return {
     status: 'ok',
+    violation_count: student.violation_count ?? 0,
     student: {
       id: student.id,
       name: student.name,
@@ -572,6 +601,13 @@ export function demoSubmitLevel(
   const db = loadDb();
   const student = db.students.find((s) => s.session_token === token);
   if (!student) return { status: 'unauthenticated' };
+  if (student.is_disqualified) {
+    return {
+      status: 'disqualified',
+      violation_count: student.violation_count ?? 3,
+      disqualification_reason: student.disqualification_reason ?? '',
+    };
+  }
 
   const fr = db.finalResults.find((f) => f.student_id === student.id);
   if (fr?.is_completed) return { status: 'challenge_completed' };
@@ -689,6 +725,7 @@ export function demoGetLevelCompletedInfo(
   const db = loadDb();
   const student = db.students.find((s) => s.session_token === token);
   if (!student) return { status: 'unauthenticated' };
+  if (student.is_disqualified) return { status: 'disqualified' };
 
   const level = db.levels.find((l) => l.number === levelNumber);
   if (!level) return { status: 'not_found' };
@@ -709,6 +746,74 @@ export function demoGetLevelCompletedInfo(
     level: { number: level.number, title: level.title },
     is_final: isFinal,
     next_level_number: isFinal ? null : levelNumber + 1,
+  };
+}
+
+export function demoRecordViolation(
+  token: string,
+  levelNumber: number,
+  violationType: string,
+  details = ''
+): RecordViolationResponse {
+  const db = loadDb();
+  const student = db.students.find((s) => s.session_token === token);
+  const maxViolations = 3;
+  if (!student) {
+    return {
+      status: 'unauthenticated',
+      violation_count: 0,
+      max_violations: maxViolations,
+      is_disqualified: false,
+      disqualification_reason: '',
+    };
+  }
+
+  const fr = db.finalResults.find((f) => f.student_id === student.id);
+  if (fr?.is_completed && !student.is_disqualified) {
+    return {
+      status: 'ok',
+      violation_count: student.violation_count ?? 0,
+      max_violations: maxViolations,
+      is_disqualified: false,
+      disqualification_reason: '',
+    };
+  }
+
+  if (!db.antiCheatLogs) db.antiCheatLogs = [];
+  if (!db.nextIds.log) db.nextIds.log = 1;
+
+  db.antiCheatLogs.push({
+    id: db.nextIds.log++,
+    student_id: student.id,
+    level_number: levelNumber,
+    violation_type: violationType,
+    details,
+    created_at: new Date().toISOString(),
+  });
+
+  const newCount = (student.violation_count ?? 0) + 1;
+  const nowDisq = Boolean(student.is_disqualified) || newCount >= maxViolations;
+  const reason =
+    student.is_disqualified && student.disqualification_reason
+      ? student.disqualification_reason
+      : nowDisq
+        ? `Auto-disqualified after ${newCount} anti-cheat strikes (${violationType}).`
+        : '';
+
+  student.violation_count = newCount;
+  student.is_disqualified = nowDisq;
+  if (nowDisq && !student.disqualified_at) {
+    student.disqualified_at = new Date().toISOString();
+  }
+  student.disqualification_reason = reason;
+  saveDb(db);
+
+  return {
+    status: 'ok',
+    violation_count: newCount,
+    max_violations: maxViolations,
+    is_disqualified: nowDisq,
+    disqualification_reason: reason,
   };
 }
 
@@ -740,10 +845,20 @@ export function demoGetAdminDashboard(search = '', batch = ''): AdminDashboardDa
   const b = batch.trim().toUpperCase();
 
   const totalRegistered = db.students.length;
-  const completedIds = new Set(db.finalResults.filter((f) => f.is_completed).map((f) => f.student_id));
+  const disqualifiedIds = new Set(
+    db.students.filter((s) => s.is_disqualified).map((s) => s.id)
+  );
+  const completedIds = new Set(
+    db.finalResults
+      .filter((f) => f.is_completed && !disqualifiedIds.has(f.student_id))
+      .map((f) => f.student_id)
+  );
   const submittedIds = new Set([
     ...db.completions.map((c) => c.student_id),
     ...Array.from(completedIds),
+    ...db.students
+      .filter((s) => s.is_disqualified || (s.violation_count ?? 0) > 0)
+      .map((s) => s.id),
   ]);
 
   const codeQuestionIds = new Set(db.questions.filter((x) => x.question_type === 'CODE').map((x) => x.id));
@@ -778,6 +893,9 @@ export function demoGetAdminDashboard(search = '', batch = ''): AdminDashboardDa
       return true;
     })
     .sort((a, bItem) => {
+      const disqA = a.student.is_disqualified ? 1 : 0;
+      const disqB = bItem.student.is_disqualified ? 1 : 0;
+      if (disqA !== disqB) return disqA - disqB;
       if (bItem.fr.total_score !== a.fr.total_score) return bItem.fr.total_score - a.fr.total_score;
       const ca = a.fr.completed_at ?? '9999';
       const cb = bItem.fr.completed_at ?? '9999';
@@ -797,7 +915,14 @@ export function demoGetAdminDashboard(search = '', batch = ''): AdminDashboardDa
       incorrect_answers: fr.incorrect_answers,
       accuracy: fr.accuracy_percentage,
       is_completed: fr.is_completed,
-      status: (fr.is_completed ? 'Completed' : 'In Progress') as 'Completed' | 'In Progress',
+      is_disqualified: Boolean(student.is_disqualified),
+      violation_count: student.violation_count ?? 0,
+      disqualification_reason: student.disqualification_reason ?? '',
+      status: (student.is_disqualified
+        ? 'Disqualified'
+        : fr.is_completed
+          ? 'Completed'
+          : 'In Progress') as 'Completed' | 'In Progress' | 'Disqualified',
       has_code: hasCode,
       code_status: codeStatus,
     }));
@@ -807,8 +932,52 @@ export function demoGetAdminDashboard(search = '', batch = ''): AdminDashboardDa
     total_submissions: submittedIds.size,
     completed_count: completedIds.size,
     not_completed_count: Math.max(0, totalRegistered - completedIds.size),
+    disqualified_count: disqualifiedIds.size,
     leaderboard: rows,
   };
+}
+
+export function demoGetStudentViolations(studentId: number): StudentViolationsResponse {
+  const db = loadDb();
+  const student = db.students.find((s) => s.id === studentId);
+  if (!student) throw new Error('Student not found.');
+
+  const logs = (db.antiCheatLogs ?? [])
+    .filter((l) => l.student_id === studentId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+
+  return {
+    student_id: student.id,
+    name: student.name,
+    roll_number: student.roll_number,
+    batch: student.batch,
+    is_disqualified: Boolean(student.is_disqualified),
+    violation_count: student.violation_count ?? 0,
+    disqualification_reason: student.disqualification_reason ?? '',
+    logs,
+  };
+}
+
+export function demoSetStudentDisqualification(
+  studentId: number,
+  disqualify: boolean,
+  reason = ''
+): void {
+  const db = loadDb();
+  const student = db.students.find((s) => s.id === studentId);
+  if (!student) throw new Error('Student not found.');
+
+  if (disqualify) {
+    student.is_disqualified = true;
+    student.disqualified_at = new Date().toISOString();
+    student.disqualification_reason = reason.trim() || 'Manually disqualified by SOURCE Admin.';
+  } else {
+    student.is_disqualified = false;
+    student.disqualified_at = null;
+    student.disqualification_reason = '';
+    student.violation_count = 0;
+  }
+  saveDb(db);
 }
 
 export function demoGetStudentCodeAnswers(studentId: number): StudentCodeAnswersResponse {
@@ -890,6 +1059,9 @@ export function demoGetAllStudents(): RegisteredStudentRow[] {
         batch: s.batch,
         email: s.email,
         registered_at: s.registered_at,
+        is_disqualified: Boolean(s.is_disqualified),
+        violation_count: s.violation_count ?? 0,
+        disqualification_reason: s.disqualification_reason ?? '',
         final_results: fr
           ? {
               total_score: fr.total_score,

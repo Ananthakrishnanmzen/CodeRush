@@ -4,9 +4,11 @@ import type {
   LevelCompletedInfoResponse,
   LevelInfo,
   LevelQuestionsResponse,
+  RecordViolationResponse,
   RegisteredStudentRow,
   StudentCodeAnswersResponse,
   StudentStateResponse,
+  StudentViolationsResponse,
   SubmitLevelResponse,
 } from '../types';
 import {
@@ -21,10 +23,13 @@ import {
   demoGetLevelsAndQuestions,
   demoGetStudentCodeAnswers,
   demoGetStudentState,
+  demoGetStudentViolations,
   demoGradeStudentCode,
   demoIsAdminSignedIn,
+  demoRecordViolation,
   demoRegisterStudent,
   demoSaveQuestion,
+  demoSetStudentDisqualification,
   demoSubmitLevel,
 } from './localDemoStore';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -133,6 +138,35 @@ export async function apiGetLevelCompletedInfo(
   return data as LevelCompletedInfoResponse;
 }
 
+export async function apiRecordViolation(
+  token: string,
+  levelNumber: number,
+  violationType: string,
+  details = ''
+): Promise<RecordViolationResponse> {
+  if (isLocalDemoMode) {
+    return demoRecordViolation(token, levelNumber, violationType, details);
+  }
+
+  const { data, error } = await supabase.rpc('record_violation', {
+    p_session_token: token,
+    p_level_number: levelNumber,
+    p_violation_type: violationType,
+    p_details: details,
+  });
+
+  if (error || !data) {
+    return {
+      status: 'unauthenticated',
+      violation_count: 0,
+      max_violations: 3,
+      is_disqualified: false,
+      disqualification_reason: '',
+    };
+  }
+  return data as RecordViolationResponse;
+}
+
 // ----------------------------------------------------------------------------
 // ADMIN AUTH & DASHBOARD API
 // ----------------------------------------------------------------------------
@@ -232,6 +266,41 @@ export async function apiGradeStudentCode(
   }
 }
 
+export async function apiGetStudentViolations(
+  studentId: number
+): Promise<StudentViolationsResponse> {
+  if (isLocalDemoMode) {
+    return demoGetStudentViolations(studentId);
+  }
+
+  const { data, error } = await supabase.rpc('get_student_violations', {
+    p_student_id: studentId,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Failed to load violation logs.');
+  }
+  return data as StudentViolationsResponse;
+}
+
+export async function apiSetStudentDisqualification(
+  studentId: number,
+  disqualify: boolean,
+  reason = ''
+): Promise<void> {
+  if (isLocalDemoMode) {
+    demoSetStudentDisqualification(studentId, disqualify, reason);
+    return;
+  }
+
+  const { error } = await supabase.rpc('set_student_disqualification', {
+    p_student_id: studentId,
+    p_disqualify: disqualify,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function apiGetAllStudents(): Promise<RegisteredStudentRow[]> {
   if (isLocalDemoMode) {
     return demoGetAllStudents();
@@ -240,7 +309,7 @@ export async function apiGetAllStudents(): Promise<RegisteredStudentRow[]> {
   const { data, error } = await supabase
     .from('students')
     .select(
-      'id, name, roll_number, batch, email, registered_at, final_results(total_score, total_marks, is_completed)'
+      'id, name, roll_number, batch, email, registered_at, is_disqualified, violation_count, disqualification_reason, final_results(total_score, total_marks, is_completed)'
     )
     .order('registered_at', { ascending: false });
 

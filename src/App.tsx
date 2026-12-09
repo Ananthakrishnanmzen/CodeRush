@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { ToastProvider } from './context/ToastContext';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { ArenaRedirectPage } from './pages/ArenaRedirectPage';
+import { DisqualifiedPage } from './pages/DisqualifiedPage';
 import { LandingPage } from './pages/LandingPage';
 import { LevelCompletedPage } from './pages/LevelCompletedPage';
 import { LevelPage } from './pages/LevelPage';
@@ -50,6 +51,7 @@ function AppRouter() {
         <Route path="/quiz/level/:levelNumber/completed" element={<LevelCompletedPage />} />
 
         <Route path="/results/my-result" element={<StudentResultPage />} />
+        <Route path="/disqualified" element={<DisqualifiedPage />} />
 
         {/* Admin routes (plus legacy Django path aliases) */}
         <Route path="/admin/login" element={<AdminLoginPage />} />
