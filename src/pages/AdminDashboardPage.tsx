@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CodeReviewModal } from '../components/admin/CodeReviewModal';
+import { QuestionsManager } from '../components/admin/QuestionsManager';
+import { StudentsManager } from '../components/admin/StudentsManager';
+import { useToast } from '../context/ToastContext';
+import { supabase } from '../lib/supabase';
+import type { AdminDashboardData, RegisteredStudentRow } from '../types';
+
+type AdminTab = 'leaderboard' | 'questions' | 'students';
+
+const EMPTY_DATA: AdminDashboardData = {
+  total_registered: 0,
+  total_submissions: 0,
+  completed_count: 0,
+  not_completed_count: 0,
+  leaderboard: [],
+};
+
+export function AdminDashboardPage() {
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+
+  const [authChecked, setAuthChecked] = useState(false);
+  const [activeTab, setActiveTab] = useState<AdminTab>('leaderboard');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [batchFilter, setBatchFilter] = useState('');
+  const [data, setData] = useState<AdminDashboardData>(EMPTY_DATA);
+  const [exporting, setExporting] = useState(false);
+  const [realtimeLive, setRealtimeLive] = useState(false);
+  const [reviewStudentId, setReviewStudentId] = useState<number | null>(null);
+
+  useEffect(() => {
+    document.title = 'CodeRush | Admin Dashboard';
+  }, []);
+
+  // Verify admin authentication
+  useEffect(() => {
+    let active = true;
+
+    async function verifyAdmin() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!active) return;
+      if (!session) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+
+      const { data: isAdmin, error } = await supabase.rpc('check_is_admin');
+      if (!active) return;
+
+      if (error || isAdmin !== true) {
+        await supabase.auth.signOut();
+        addToast('Admin authentication required.', 'warning');
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+
+      setAuthChecked(true);
+    }
+
+    void verifyAdmin();
+    return () => {
+      active = false;
+    };
+  }, [navigate, addToast]);
+
+  const fetchDashboard = useCallback(async () => {
+    const { data: rpcData, error } = await supabase.rpc('get_admin_dashboard', {
+      p_search: searchQuery.trim(),
+      p_batch: batchFilter.trim().toUpperCase(),
+    });
+
+    if (!error && rpcData) {
+      setData(rpcData as AdminDashboardData);
+    }
+  }, [searchQuery, batchFilter]);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    void fetchDashboard();
+  }, [authChecked, fetchDashboard]);
+
+  // Supabase Realtime subscription + fallback interval for live updates
+  useEffect(() => {
+    if (!authChecked) return;
+
+    const channel = supabase
+      .channel('coderush-admin-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => {
+        void fetchDashboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'final_results' }, () => {
+        void fetchDashboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'level_completions' }, () => {
+        void fetchDashboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'student_answers' }, () => {
+        void fetchDashboard();
+      })
+      .subscribe((status) => {
+        setRealtimeLive(status === 'SUBSCRIBED');
+      });
+
+    const intervalId = window.setInterval(() => {
+      void fetchDashboard();
+    }, 5000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      void supabase.removeChannel(channel);
+    };
+  }, [authChecked, fetchDashboard]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    addToast('You have been logged out of the CodeRush Admin Portal.', 'info');
+    navigate('/admin/login', { replace: true });
+  };
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      const { data: students, error } = await supabase
+        .from('students')
+        .select('id, name, roll_number, batch, email, registered_at, final_results(total_score, total_marks, is_completed)')
+        .order('batch', { ascending: true })
+        .order('roll_number', { ascending: true });
+
+      if (error) {
+        addToast(`Excel export failed: ${error.message}`, 'danger');
+        return;
+      }
+
+      const { exportResultsToExcel } = await import('../lib/excelExport');
+      await exportResultsToExcel((students as RegisteredStudentRow[]) ?? []);
+      addToast('Downloaded CodeRush_Student_Results.xlsx', 'success');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Excel export failed.', 'danger');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleFilterSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void fetchDashboard();
+  };
+
+  if (!authChecked) {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border text-info mb-3" role="status" />
+        <div className="text-secondary small">Verifying admin portal access...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="animate-fade-up">
+      {/* Header */}
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <div className="hero-badge mb-2">
+            <i className="bi bi-speedometer2" />
+            <span>LIVE CONTROL CENTER</span>
+          </div>
+          <h2 className="font-display fw-bold text-white mb-0">CodeRush Admin Dashboard</h2>
+        </div>
+
+        <div className="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-cyber"
+            disabled={exporting}
+            onClick={() => void handleExportExcel()}
+          >
+            {exporting ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2" role="status" />
+                EXPORTING...
+              </>
+            ) : (
+              <>
+                <i className="bi bi-file-earmark-excel-fill me-2" />
+                DOWNLOAD EXCEL REPORT
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline-danger rounded-3"
+            onClick={() => void handleLogout()}
+          >
+            <i className="bi bi-box-arrow-right me-1" />
+            Logout
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="row g-3 mb-4">
+        <div className="col-6 col-lg-3">
+          <div className="cyber-card p-3 p-md-4 h-100">
+            <div className="text-secondary small mb-1">Registered Students</div>
+            <div className="font-display fs-2 fw-bold text-white">{data.total_registered}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="cyber-card p-3 p-md-4 h-100">
+            <div className="text-secondary small mb-1">Quiz Submissions</div>
+            <div className="font-display fs-2 fw-bold text-info">{data.total_submissions}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="cyber-card p-3 p-md-4 h-100">
+            <div className="text-secondary small mb-1">Completed Challenges</div>
+            <div className="font-display fs-2 fw-bold text-success">{data.completed_count}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="cyber-card p-3 p-md-4 h-100">
+            <div className="text-secondary small mb-1">Not Completed</div>
+            <div className="font-display fs-2 fw-bold text-warning">{data.not_completed_count}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Section Tabs */}
+      <div className="d-flex flex-wrap gap-2 mb-4">
+        <button
+          type="button"
+          className={`btn btn-cyber-outline ${activeTab === 'leaderboard' ? 'active' : ''}`}
+          onClick={() => setActiveTab('leaderboard')}
+        >
+          <i className="bi bi-trophy-fill me-2" />
+          Live Leaderboard
+        </button>
+        <button
+          type="button"
+          className={`btn btn-cyber-outline ${activeTab === 'questions' ? 'active' : ''}`}
+          onClick={() => setActiveTab('questions')}
+        >
+          <i className="bi bi-journal-code me-2" />
+          Questions Manager
+        </button>
+        <button
+          type="button"
+          className={`btn btn-cyber-outline ${activeTab === 'students' ? 'active' : ''}`}
+          onClick={() => setActiveTab('students')}
+        >
+          <i className="bi bi-people-fill me-2" />
+          All Students
+        </button>
+      </div>
+
+      {activeTab === 'leaderboard' && (
+        <>
+          {/* Search & Filter */}
+          <div className="cyber-card p-3 p-md-4 mb-4">
+            <form onSubmit={handleFilterSubmit} className="row g-3 align-items-end">
+              <div className="col-md-6">
+                <label htmlFor="search-input" className="form-label small text-secondary">
+                  Search Student (Name, Roll Number, Email)
+                </label>
+                <input
+                  type="text"
+                  id="search-input"
+                  className="form-control cyber-input"
+                  placeholder="Search by name, roll number, or email..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <div className="col-md-4">
+                <label htmlFor="batch-select" className="form-label small text-secondary">
+                  Filter by Batch
+                </label>
+                <select
+                  id="batch-select"
+                  className="form-select cyber-input"
+                  value={batchFilter}
+                  onChange={(e) => setBatchFilter(e.target.value)}
+                >
+                  <option value="">All Batches</option>
+                  <option value="BCA A">BCA A</option>
+                  <option value="BCA B">BCA B</option>
+                </select>
+              </div>
+              <div className="col-md-2">
+                <button type="submit" className="btn btn-cyber-outline w-100">
+                  <i className="bi bi-funnel me-1" />
+                  Apply
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Live Leaderboard Table */}
+          <div className="cyber-card p-3 p-md-4">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h5 className="font-display fw-bold text-white mb-0">
+                <i className="bi bi-trophy-fill text-info me-2" />
+                Live Leaderboard
+              </h5>
+              <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2">
+                <i className="bi bi-broadcast me-1" />
+                {realtimeLive ? 'Supabase Realtime Live' : 'Auto-updating every 5s'}
+              </span>
+            </div>
+
+            <div className="table-responsive">
+              <table
+                className="table table-dark table-hover align-middle mb-0"
+                style={{ '--bs-table-bg': 'transparent' } as React.CSSProperties}
+              >
+                <thead>
+                  <tr className="text-info border-secondary">
+                    <th>Rank</th>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Batch</th>
+                    <th>Score</th>
+                    <th>Correct / Incorrect</th>
+                    <th>Accuracy</th>
+                    <th>Status</th>
+                    <th>Code Review</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.leaderboard.map((row) => (
+                    <tr key={row.student_id}>
+                      <td className="font-display fw-bold text-info">#{row.rank}</td>
+                      <td className="fw-semibold text-white">{row.name}</td>
+                      <td className="font-mono text-light">{row.roll_number}</td>
+                      <td>
+                        <span className="badge bg-primary bg-opacity-25 text-info">
+                          {row.batch}
+                        </span>
+                      </td>
+                      <td className="font-display fw-bold text-white">
+                        {row.score} / {row.total_marks}
+                      </td>
+                      <td className="small">
+                        <span className="text-success">{row.correct_answers}</span> /{' '}
+                        <span className="text-danger">{row.incorrect_answers}</span>
+                      </td>
+                      <td>{Number(row.accuracy).toFixed(2).replace(/\.00$/, '')}%</td>
+                      <td>
+                        {row.is_completed ? (
+                          <span className="badge bg-success bg-opacity-20 text-success">
+                            Completed
+                          </span>
+                        ) : (
+                          <span className="badge bg-warning bg-opacity-20 text-warning">
+                            In Progress
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        {row.has_code ? (
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${
+                              row.code_status === 'Pending Review'
+                                ? 'btn-warning'
+                                : 'btn-cyber-outline'
+                            }`}
+                            onClick={() => setReviewStudentId(row.student_id)}
+                          >
+                            <i className="bi bi-code-square me-1" />
+                            {row.code_status === 'Pending Review' ? 'Review Code' : 'Reviewed'}
+                          </button>
+                        ) : (
+                          <span className="text-secondary small">Not Submitted</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+
+                  {data.leaderboard.length === 0 && (
+                    <tr>
+                      <td colSpan={9} className="text-center text-secondary py-4">
+                        No quiz submissions yet. Live results will appear here automatically.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {activeTab === 'questions' && <QuestionsManager />}
+
+      {activeTab === 'students' && <StudentsManager onMutated={() => void fetchDashboard()} />}
+
+      <CodeReviewModal
+        studentId={reviewStudentId}
+        onClose={() => setReviewStudentId(null)}
+        onGraded={() => void fetchDashboard()}
+      />
+    </div>
+  );
+}

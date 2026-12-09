@@ -1,29 +1,17 @@
 # Environment variables & secrets
 .env
 .env.*
-*.env
+!.env.example
 
-# Virtual environments
-MyEnv/
-venv/
-.venv/
-env/
-
-# Python cache & bytecode
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.pytest_cache/
-
-# Django local database & static/media
-db.sqlite3
-db.sqlite3-journal
-staticfiles/
-media/
+# Node & Vite build artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
 
 # Logs
 *.log
+npm-debug.log*
 
 # IDE & OS files
 .vscode/

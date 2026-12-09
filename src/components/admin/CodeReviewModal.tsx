@@ -1,0 +1,248 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useToast } from '../../context/ToastContext';
+import { supabase } from '../../lib/supabase';
+import type { StudentCodeAnswersResponse } from '../../types';
+
+interface CodeReviewModalProps {
+  studentId: number | null;
+  onClose: () => void;
+  onGraded: () => void;
+}
+
+export function CodeReviewModal({ studentId, onClose, onGraded }: CodeReviewModalProps) {
+  const { addToast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [payload, setPayload] = useState<StudentCodeAnswersResponse | null>(null);
+  const [scores, setScores] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (studentId == null) return;
+
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+
+    let active = true;
+    async function loadCodeAnswers() {
+      setLoading(true);
+      setError('');
+      setPayload(null);
+
+      const { data, error: rpcErr } = await supabase.rpc('get_student_code_answers', {
+        p_student_id: studentId,
+      });
+
+      if (!active) return;
+
+      if (rpcErr || !data) {
+        setError(rpcErr?.message || 'Failed to load code answers.');
+        setLoading(false);
+        return;
+      }
+
+      const res = data as StudentCodeAnswersResponse;
+      setPayload(res);
+      const initScores: Record<string, number> = {};
+      res.answers.forEach((ans) => {
+        initScores[String(ans.answer_id)] = Number(ans.marks_obtained) || 0;
+      });
+      setScores(initScores);
+      setLoading(false);
+    }
+
+    void loadCodeAnswers();
+    return () => {
+      active = false;
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [studentId, onClose]);
+
+  if (studentId == null) return null;
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const { error: rpcErr } = await supabase.rpc('grade_student_code', {
+        p_student_id: studentId,
+        p_scores: scores,
+      });
+
+      if (rpcErr) {
+        setError(rpcErr.message);
+        return;
+      }
+
+      addToast(`Saved Level 5 code evaluation for ${payload?.name ?? 'student'}.`, 'success');
+      onGraded();
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="cr-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="code-review-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="cr-modal-dialog animate-fade-up">
+        <div className="cyber-card border-info border-opacity-50 text-light overflow-hidden">
+          <div className="d-flex justify-content-between align-items-center p-4 border-bottom border-secondary border-opacity-25">
+            <div>
+              <h5 id="code-review-modal-title" className="font-display text-white mb-0">
+                Level 5 Code Evaluation
+              </h5>
+              <div className="small text-info">
+                {loading
+                  ? 'Loading...'
+                  : payload
+                    ? `${payload.name} (Roll No: ${payload.roll_number} • ${payload.batch})`
+                    : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-close btn-close-white"
+              aria-label="Close"
+              onClick={onClose}
+            />
+          </div>
+
+          <form onSubmit={handleSubmit}>
+            <div className="p-4" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
+              {loading && (
+                <div className="text-center py-4 text-secondary">
+                  <span className="spinner-border spinner-border-sm text-info me-2" />
+                  Loading submitted C programs...
+                </div>
+              )}
+
+              {!loading && error && <div className="alert alert-danger border-0">{error}</div>}
+
+              {!loading && !error && payload && payload.answers.length === 0 && (
+                <div className="text-secondary text-center py-3">
+                  No coding answers submitted yet.
+                </div>
+              )}
+
+              {!loading &&
+                !error &&
+                payload &&
+                payload.answers.map((ans) => {
+                  const currentScore = scores[String(ans.answer_id)] ?? 0;
+                  const maxMarks = Math.max(1, ans.max_marks || 1);
+                  const scoreValues = Array.from({ length: maxMarks + 1 }, (_, i) => i);
+
+                  return (
+                    <div
+                      key={ans.answer_id}
+                      className="mb-4 p-3 rounded-3"
+                      style={{
+                        background: 'rgba(4, 9, 24, 0.85)',
+                        border: '1px solid rgba(34, 211, 238, 0.25)',
+                      }}
+                    >
+                      <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div className="fw-semibold text-white">
+                          Q{ans.question_order}: {ans.question_text}
+                        </div>
+                        <span
+                          className={`badge ${
+                            ans.review_status === 'Pending Review'
+                              ? 'bg-warning text-dark'
+                              : 'bg-success'
+                          }`}
+                        >
+                          {ans.review_status}
+                        </span>
+                      </div>
+
+                      <pre
+                        className="p-3 rounded-2 font-mono text-info mb-3"
+                        style={{
+                          background: '#020617',
+                          border: '1px solid rgba(148,163,184,0.2)',
+                          overflowX: 'auto',
+                          maxHeight: 240,
+                        }}
+                      >
+                        {ans.submitted_code || '// No code submitted'}
+                      </pre>
+
+                      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <span className="small text-light fw-semibold">Assign Score:</span>
+                        <div className="btn-group" role="group">
+                          {scoreValues.map((val) => {
+                            const selected = currentScore === val;
+                            const label =
+                              maxMarks === 1
+                                ? val === 0
+                                  ? '0 (Incorrect)'
+                                  : '1 (Correct)'
+                                : `${val} / ${maxMarks}`;
+                            const btnStyle =
+                              val === 0
+                                ? selected
+                                  ? 'btn-danger'
+                                  : 'btn-outline-danger'
+                                : selected
+                                  ? 'btn-success'
+                                  : 'btn-outline-success';
+
+                            return (
+                              <button
+                                key={val}
+                                type="button"
+                                className={`btn btn-sm px-3 ${btnStyle}`}
+                                onClick={() =>
+                                  setScores((prev) => ({ ...prev, [String(ans.answer_id)]: val }))
+                                }
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            <div className="d-flex justify-content-end gap-2 p-3 px-4 border-top border-secondary border-opacity-25">
+              <button type="button" className="btn btn-outline-secondary" onClick={onClose}>
+                Close
+              </button>
+              <button
+                type="submit"
+                className="btn btn-cyber"
+                disabled={saving || loading || !payload || payload.answers.length === 0}
+              >
+                {saving ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-2" role="status" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-check2-circle me-1" />
+                    Submit Score
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
