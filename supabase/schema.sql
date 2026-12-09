@@ -1215,3 +1215,6 @@ BEGIN
   EXCEPTION WHEN duplicate_object THEN NULL;
   END;
 END $$;
+
+-- Refresh PostgREST schema cache so new RPC functions are immediately callable
+NOTIFY pgrst, 'reload schema';
