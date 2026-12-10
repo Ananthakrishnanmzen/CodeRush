@@ -1746,8 +1746,16 @@ REVOKE ALL ON FUNCTION public.grade_single_answer(BIGINT, INT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.grade_single_answer(BIGINT, INT) TO authenticated;
 
 -- ----------------------------------------------------------------------------
--- 6. REALTIME PUBLICATION (for Live Admin Leaderboard)
+-- 6. REALTIME PUBLICATION (for Live Admin Leaderboard & Analytics)
 -- ----------------------------------------------------------------------------
+
+-- Full replica identity ensures UPDATE/DELETE events pass RLS checks reliably in Realtime
+ALTER TABLE public.students REPLICA IDENTITY FULL;
+ALTER TABLE public.final_results REPLICA IDENTITY FULL;
+ALTER TABLE public.level_completions REPLICA IDENTITY FULL;
+ALTER TABLE public.student_answers REPLICA IDENTITY FULL;
+ALTER TABLE public.anti_cheat_logs REPLICA IDENTITY FULL;
+ALTER TABLE public.exam_settings REPLICA IDENTITY FULL;
 
 DO $$
 BEGIN

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminSettingsTab } from '../components/admin/AdminSettingsTab';
 import { AnalyticsIndividualTab } from '../components/admin/AnalyticsIndividualTab';
@@ -63,9 +63,12 @@ export function AdminDashboardPage() {
   const [exporting, setExporting] = useState(false);
   const [togglingResponses, setTogglingResponses] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
 
   const [reviewStudentId, setReviewStudentId] = useState<number | null>(null);
   const [violationStudentId, setViolationStudentId] = useState<number | null>(null);
+  const fetchAllRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     document.title = 'CodeRush | Admin Analytics Dashboard';
@@ -95,68 +98,125 @@ export function AdminDashboardPage() {
   }, [navigate, addToast]);
 
   const fetchAll = useCallback(async () => {
-    try {
-      const [dashData, analyticsData] = await Promise.all([
-        apiGetAdminDashboard(searchQuery, batchFilter),
-        apiGetAdminAnalytics(),
-      ]);
-      setData(dashData);
-      setAnalytics(analyticsData);
-    } catch {
-      // Ignore transient refresh errors
+    const [dashRes, analyticsRes] = await Promise.allSettled([
+      apiGetAdminDashboard(searchQuery, batchFilter),
+      apiGetAdminAnalytics(),
+    ]);
+
+    const errors: string[] = [];
+    if (dashRes.status === 'fulfilled') {
+      setData(dashRes.value);
+    } else {
+      errors.push(dashRes.reason instanceof Error ? dashRes.reason.message : 'Dashboard fetch failed');
+    }
+
+    if (analyticsRes.status === 'fulfilled') {
+      setAnalytics(analyticsRes.value);
+    } else {
+      errors.push(
+        analyticsRes.reason instanceof Error ? analyticsRes.reason.message : 'Analytics fetch failed'
+      );
+    }
+
+    if (errors.length > 0) {
+      setSyncError(errors.join(' • '));
+    } else {
+      setSyncError('');
+      setLastSyncedAt(new Date().toLocaleTimeString());
     }
   }, [searchQuery, batchFilter]);
+
+  useEffect(() => {
+    fetchAllRef.current = fetchAll;
+  }, [fetchAll]);
 
   useEffect(() => {
     if (!authChecked) return;
     void fetchAll();
   }, [authChecked, fetchAll]);
 
-  // Supabase Realtime subscription (live mode) + fallback interval
+  // Stable Supabase Realtime subscription (explicit admin JWT + burst debounce + 3s fallback)
   useEffect(() => {
     if (!authChecked) return;
 
     if (isLocalDemoMode) {
       setRealtimeLive(false);
       const localId = window.setInterval(() => {
-        void fetchAll();
-      }, 3000);
+        void fetchAllRef.current();
+      }, 2500);
       return () => window.clearInterval(localId);
     }
 
-    const channel = supabase
-      .channel('coderush-admin-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => {
-        void fetchAll();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'final_results' }, () => {
-        void fetchAll();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'level_completions' }, () => {
-        void fetchAll();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'student_answers' }, () => {
-        void fetchAll();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'anti_cheat_logs' }, () => {
-        void fetchAll();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_settings' }, () => {
-        void fetchAll();
-      })
-      .subscribe((status) => {
-        setRealtimeLive(status === 'SUBSCRIBED');
-      });
+    let cancelled = false;
+    let debounceTimer: number | undefined;
+    let coreChannel: ReturnType<typeof supabase.channel> | null = null;
+    let extraChannel: ReturnType<typeof supabase.channel> | null = null;
 
+    const triggerDebouncedFetch = () => {
+      if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        void fetchAllRef.current();
+      }, 250);
+    };
+
+    const {
+      data: { subscription: authSub },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) {
+        void supabase.realtime.setAuth(session.access_token);
+      }
+    });
+
+    async function setupRealtime() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (cancelled) return;
+
+      // Critical for RLS-protected postgres_changes: ensure Realtime socket has the Admin JWT
+      if (session?.access_token) {
+        await supabase.realtime.setAuth(session.access_token);
+      }
+
+      if (cancelled) return;
+
+      coreChannel = supabase
+        .channel(`coderush-admin-core-${Date.now()}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, triggerDebouncedFetch)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'final_results' }, triggerDebouncedFetch)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'level_completions' }, triggerDebouncedFetch)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'student_answers' }, triggerDebouncedFetch)
+        .subscribe((status) => {
+          if (!cancelled) {
+            setRealtimeLive(status === 'SUBSCRIBED');
+          }
+        });
+
+      // Keep newer tables on a separate channel so older schemas never break core Realtime
+      extraChannel = supabase
+        .channel(`coderush-admin-extra-${Date.now()}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'anti_cheat_logs' }, triggerDebouncedFetch)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_settings' }, triggerDebouncedFetch)
+        .subscribe();
+    }
+
+    void setupRealtime();
+
+    // Snappy 3-second polling fallback guarantees live updates even if a network blocks WebSockets
     const intervalId = window.setInterval(() => {
-      void fetchAll();
-    }, 6000);
+      void fetchAllRef.current();
+    }, 3000);
 
     return () => {
+      cancelled = true;
+      if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
       window.clearInterval(intervalId);
-      void supabase.removeChannel(channel);
+      authSub.unsubscribe();
+      if (coreChannel) void supabase.removeChannel(coreChannel);
+      if (extraChannel) void supabase.removeChannel(extraChannel);
     };
-  }, [authChecked, fetchAll]);
+  }, [authChecked]);
 
   const handleLogout = async () => {
     await apiAdminSignOut();
@@ -242,7 +302,8 @@ export function AdminDashboardPage() {
                     ? 'LOCAL PREVIEW'
                     : realtimeLive
                       ? 'REALTIME SYNC'
-                      : 'LIVE DASHBOARD'}
+                      : 'AUTO-SYNC 3S'}
+                  {lastSyncedAt ? ` • ${lastSyncedAt}` : ''}
                 </span>
                 <span className="badge bg-primary bg-opacity-20 text-light font-mono">
                   {data.total_registered} REGISTERED
@@ -288,6 +349,14 @@ export function AdminDashboardPage() {
               </label>
 
               <div className="d-flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-cyber-outline"
+                  title="Refresh live data now"
+                  onClick={() => void fetchAll()}
+                >
+                  <i className="bi bi-arrow-clockwise" />
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm btn-cyber-outline"
@@ -383,6 +452,26 @@ export function AdminDashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Sync Error Banner (never fail silently) */}
+      {syncError && (
+        <div className="alert alert-danger cyber-card border-danger border-opacity-50 text-light mb-4 small" role="alert">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <i className="bi bi-exclamation-triangle-fill text-danger me-2" />
+              <strong>Supabase Sync Issue:</strong> {syncError}. Make sure you ran the latest{' '}
+              <code>supabase/schema.sql</code> in Supabase SQL Editor.
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-light"
+              onClick={() => void fetchAll()}
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* =================================================================== */}
       {/* TAB 1: GOOGLE FORMS RESPONSES (Summary | Question | Individual)     */}
