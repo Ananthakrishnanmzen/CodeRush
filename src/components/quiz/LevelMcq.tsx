@@ -116,8 +116,8 @@ export function LevelMcq({ student, level, questions, submitting, onSubmit }: Le
 
         {/* HackerRank Question Palette Rail */}
         <div className="hr-rail">
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <span className="font-mono small text-secondary me-1">CHALLENGES:</span>
+          <div className="hr-rail-scroll">
+            <span className="font-mono small text-secondary me-1 flex-shrink-0">Q:</span>
             {questions.map((q, idx) => {
               const isAns = Boolean(answers[String(q.id)]);
               const isCur = idx === currentIdx;
@@ -335,7 +335,7 @@ export function LevelMcq({ student, level, questions, submitting, onSubmit }: Le
             )}
 
             {/* Bottom HackerRank Navigation & Submit Bar */}
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 pt-3 border-top border-secondary border-opacity-25">
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 hr-mobile-sticky-bar">
               <button
                 type="button"
                 className="btn btn-cyber-outline btn-sm px-3 py-2"

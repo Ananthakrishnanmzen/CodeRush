@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
-import { apiGetStudentState, apiRegisterStudent } from '../lib/api';
+import { apiGetPublicExamSettings, apiGetStudentState, apiRegisterStudent } from '../lib/api';
 import {
   clearStudentSessionToken,
   getStudentSessionToken,
@@ -25,6 +25,8 @@ export function RegisterPage() {
 
   const [checkingSession, setCheckingSession] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [acceptingResponses, setAcceptingResponses] = useState(true);
+  const [closedMessage, setClosedMessage] = useState('');
 
   const [name, setName] = useState('');
   const [rollNumber, setRollNumber] = useState('');
@@ -39,6 +41,11 @@ export function RegisterPage() {
   useEffect(() => {
     let active = true;
     async function checkExistingSession() {
+      const settings = await apiGetPublicExamSettings();
+      if (!active) return;
+      setAcceptingResponses(settings.accepting_responses);
+      setClosedMessage(settings.closed_message);
+
       const token = getStudentSessionToken();
       if (!token) {
         if (active) setCheckingSession(false);
@@ -129,6 +136,27 @@ export function RegisterPage() {
       <div className="text-center py-5">
         <div className="spinner-border text-info mb-3" role="status" />
         <div className="text-secondary small font-mono">Checking arena session...</div>
+      </div>
+    );
+  }
+
+  if (!acceptingResponses) {
+    return (
+      <div className="row justify-content-center py-5 animate-fade-up">
+        <div className="col-md-8 col-lg-6">
+          <div className="gf-header-card p-4 p-md-5 text-center">
+            <i className="bi bi-lock-fill text-warning mb-3 d-inline-block" style={{ fontSize: '3.2rem' }} />
+            <h2 className="font-display fw-bold text-white mb-2">Responses Closed</h2>
+            <p className="text-light-emphasis mb-4">
+              {closedMessage ||
+                'CodeRush is currently not accepting new responses. Please contact the SOURCE organizing team.'}
+            </p>
+            <Link to="/" className="btn btn-cyber-outline px-4">
+              <i className="bi bi-house-door me-2" />
+              Back to Home
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

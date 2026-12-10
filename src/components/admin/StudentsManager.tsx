@@ -107,68 +107,122 @@ export function StudentsManager({ onMutated }: StudentsManagerProps) {
           Loading students...
         </div>
       ) : (
-        <div className="table-responsive">
-          <table
-            className="table table-dark table-hover align-middle mb-0"
-            style={{ '--bs-table-bg': 'transparent' } as React.CSSProperties}
-          >
-            <thead>
-              <tr className="text-info border-secondary">
-                <th>Roll No</th>
-                <th>Name</th>
-                <th>Batch</th>
-                <th>Email</th>
-                <th>Score</th>
-                <th>Status</th>
-                <th className="text-end">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((s) => {
-                const fr = Array.isArray(s.final_results) ? s.final_results[0] : s.final_results;
-                return (
-                  <tr key={s.id}>
-                    <td className="font-mono text-info fw-semibold">{s.roll_number}</td>
-                    <td className="text-white fw-semibold">{s.name}</td>
-                    <td>
-                      <span className="badge bg-primary bg-opacity-25 text-info">{s.batch}</span>
-                    </td>
-                    <td className="small text-secondary">{s.email}</td>
-                    <td className="font-display">
-                      {fr ? `${fr.total_score} / ${fr.total_marks}` : '0 / 30'}
-                    </td>
-                    <td>
-                      {fr?.is_completed ? (
+        <>
+          {/* Mobile Card List */}
+          <div className="d-md-none d-grid gap-3">
+            {filtered.map((s) => {
+              const fr = Array.isArray(s.final_results) ? s.final_results[0] : s.final_results;
+              return (
+                <div key={s.id} className="gf-mobile-card">
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                      <div className="fw-bold text-white">
+                        <span className="font-mono text-info me-2">#{s.roll_number}</span>
+                        {s.name}
+                      </div>
+                      <div className="small text-secondary font-mono text-break">{s.email}</div>
+                    </div>
+                    <span className="badge bg-primary bg-opacity-25 text-info">{s.batch}</span>
+                  </div>
+                  <div className="d-flex justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-25">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="font-display fw-bold text-white small">
+                        {s.is_disqualified ? 0 : fr ? fr.total_score : 0}/{fr ? fr.total_marks : 30}
+                      </span>
+                      {s.is_disqualified ? (
+                        <span className="badge bg-danger">Disqualified</span>
+                      ) : fr?.is_completed ? (
                         <span className="badge bg-success bg-opacity-20 text-success">Completed</span>
                       ) : (
-                        <span className="badge bg-secondary bg-opacity-25 text-light">
-                          Not Completed
-                        </span>
+                        <span className="badge bg-secondary bg-opacity-25 text-light">Not Completed</span>
                       )}
-                    </td>
-                    <td className="text-end">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-danger"
-                        title="Delete student registration"
-                        onClick={() => void handleDelete(s)}
-                      >
-                        <i className="bi bi-trash" />
-                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger py-0 px-2"
+                      onClick={() => void handleDelete(s)}
+                    >
+                      <i className="bi bi-trash" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {filtered.length === 0 && (
+              <div className="text-center text-secondary py-4 small">No registered students found.</div>
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="d-none d-md-block table-responsive">
+            <table
+              className="table table-dark table-hover align-middle mb-0"
+              style={{ '--bs-table-bg': 'transparent' } as React.CSSProperties}
+            >
+              <thead>
+                <tr className="text-info border-secondary">
+                  <th>Roll No</th>
+                  <th>Name</th>
+                  <th>Batch</th>
+                  <th>Email</th>
+                  <th>Score</th>
+                  <th>Status</th>
+                  <th className="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((s) => {
+                  const fr = Array.isArray(s.final_results) ? s.final_results[0] : s.final_results;
+                  return (
+                    <tr key={s.id}>
+                      <td className="font-mono text-info fw-semibold">{s.roll_number}</td>
+                      <td className="text-white fw-semibold">{s.name}</td>
+                      <td>
+                        <span className="badge bg-primary bg-opacity-25 text-info">{s.batch}</span>
+                      </td>
+                      <td className="small text-secondary">{s.email}</td>
+                      <td className="font-display">
+                        {s.is_disqualified
+                          ? `0 / ${fr ? fr.total_marks : 30}`
+                          : fr
+                            ? `${fr.total_score} / ${fr.total_marks}`
+                            : '0 / 30'}
+                      </td>
+                      <td>
+                        {s.is_disqualified ? (
+                          <span className="badge bg-danger">Disqualified</span>
+                        ) : fr?.is_completed ? (
+                          <span className="badge bg-success bg-opacity-20 text-success">Completed</span>
+                        ) : (
+                          <span className="badge bg-secondary bg-opacity-25 text-light">
+                            Not Completed
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-end">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          title="Delete student registration"
+                          onClick={() => void handleDelete(s)}
+                        >
+                          <i className="bi bi-trash" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="text-center text-secondary py-4">
+                      No registered students found.
                     </td>
                   </tr>
-                );
-              })}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="text-center text-secondary py-4">
-                    No registered students found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

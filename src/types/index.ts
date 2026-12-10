@@ -63,6 +63,7 @@ export interface LevelQuestionsResponse {
     | 'ok'
     | 'unauthenticated'
     | 'disqualified'
+    | 'closed'
     | 'challenge_completed'
     | 'already_completed'
     | 'locked'
@@ -81,6 +82,7 @@ export interface SubmitLevelResponse {
     | 'ok'
     | 'unauthenticated'
     | 'disqualified'
+    | 'closed'
     | 'challenge_completed'
     | 'already_completed'
     | 'locked'
@@ -211,4 +213,55 @@ export interface ToastMessage {
   id: string;
   variant: ToastVariant;
   text: string;
+}
+
+export interface ExamSettings {
+  accepting_responses: boolean;
+  closed_message: string;
+  max_violations: number;
+  updated_at?: string;
+}
+
+export interface AnalyticsQuestion extends AdminQuestion {
+  level_number: number;
+}
+
+export interface AnalyticsStudent {
+  id: number;
+  name: string;
+  roll_number: string;
+  batch: BatchOption;
+  email: string;
+  registered_at: string;
+  is_disqualified: boolean;
+  violation_count: number;
+  disqualification_reason: string;
+  total_score: number;
+  total_marks: number;
+  correct_answers: number;
+  incorrect_answers: number;
+  accuracy_percentage: number;
+  is_completed: boolean;
+  completed_at: string | null;
+  levels_completed: number;
+}
+
+export interface AnalyticsAnswer {
+  id: number;
+  student_id: number;
+  question_id: number;
+  selected_option: string;
+  submitted_answer: string;
+  is_correct: boolean;
+  marks_obtained: number;
+  review_status: string;
+  submitted_at: string;
+}
+
+export interface AdminAnalyticsData {
+  settings: ExamSettings;
+  levels: LevelInfo[];
+  questions: AnalyticsQuestion[];
+  students: AnalyticsStudent[];
+  answers: AnalyticsAnswer[];
 }

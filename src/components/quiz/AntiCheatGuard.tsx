@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiRecordViolation } from '../../lib/api';
+import { apiGetPublicExamSettings, apiRecordViolation } from '../../lib/api';
 import { getStudentSessionToken } from '../../lib/studentSession';
 import type { StudentProfile } from '../../types';
 
@@ -43,6 +43,7 @@ export function AntiCheatGuard({
     return Boolean(document.fullscreenElement);
   });
   const [strikes, setStrikes] = useState<number>(initialViolations);
+  const [maxStrikes, setMaxStrikes] = useState<number>(MAX_STRIKES);
   const [curtainOpen, setCurtainOpen] = useState<boolean>(false);
   const [lastViolation, setLastViolation] = useState<{
     type: string;
@@ -66,6 +67,18 @@ export function AntiCheatGuard({
   useEffect(() => {
     setStrikes(initialViolations);
   }, [initialViolations]);
+
+  useEffect(() => {
+    let active = true;
+    apiGetPublicExamSettings()
+      .then((s) => {
+        if (active && s.max_violations > 0) setMaxStrikes(s.max_violations);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const requestFullscreenSafe = useCallback(async () => {
     if (!supportsFullscreen()) return;
@@ -104,6 +117,7 @@ export function AntiCheatGuard({
         const res = await apiRecordViolation(token, levelNumber, violationType, details);
         if (res.status === 'ok') {
           setStrikes(res.violation_count);
+          if (res.max_violations > 0) setMaxStrikes(res.max_violations);
           if (res.is_disqualified) {
             if (document.fullscreenElement) {
               document.exitFullscreen().catch(() => {});
@@ -344,7 +358,7 @@ export function AntiCheatGuard({
                     : 'bg-danger text-white'
               }`}
             >
-              STRIKES: {strikes} / {MAX_STRIKES}
+              STRIKES: {strikes} / {maxStrikes}
             </span>
             {supportsFullscreen() && !document.fullscreenElement && (
               <button
@@ -404,7 +418,7 @@ export function AntiCheatGuard({
                   Number (<code>#{student.roll_number}</code>) are watermarked across the arena.
                 </li>
                 <li>
-                  <strong className="text-danger">3 Strikes = Permanent Disqualification:</strong>{' '}
+                  <strong className="text-danger">{maxStrikes} Strikes = Permanent Disqualification:</strong>{' '}
                   All violations are recorded live on the SOURCE Admin Dashboard.
                 </li>
               </ul>
@@ -412,7 +426,7 @@ export function AntiCheatGuard({
 
             {strikes > 0 && (
               <div className="alert alert-warning border-warning border-opacity-50 bg-warning bg-opacity-10 text-warning small text-center mb-3 font-mono">
-                Current Strikes Recorded: <strong>{strikes} / {MAX_STRIKES}</strong>
+                Current Strikes Recorded: <strong>{strikes} / {maxStrikes}</strong>
               </div>
             )}
 
@@ -438,11 +452,11 @@ export function AntiCheatGuard({
             />
 
             <div className="badge bg-danger px-3 py-2 font-mono mb-3">
-              ANTI-CHEAT STRIKE {strikes} OF {MAX_STRIKES}
+              ANTI-CHEAT STRIKE {strikes} OF {maxStrikes}
             </div>
 
             <h3 className="font-display fw-bold text-white mb-2">
-              {strikes >= MAX_STRIKES - 1
+              {strikes >= maxStrikes - 1
                 ? 'FINAL WARNING — SCREEN PROTECTED'
                 : 'PROCTORING VIOLATION DETECTED'}
             </h3>
@@ -459,11 +473,11 @@ export function AntiCheatGuard({
                 border: '1px solid rgba(245, 158, 11, 0.35)',
               }}
             >
-              {strikes >= MAX_STRIKES - 1
+              {strikes >= maxStrikes - 1
                 ? '1 MORE VIOLATION WILL IMMEDIATELY DISQUALIFY YOU FROM CODERUSH.'
                 : `Remaining warnings before automatic disqualification: ${Math.max(
                     0,
-                    MAX_STRIKES - strikes
+                    maxStrikes - strikes
                   )}`}
             </div>
 

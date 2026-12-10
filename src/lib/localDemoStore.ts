@@ -1,8 +1,10 @@
 import type {
+  AdminAnalyticsData,
   AdminDashboardData,
   AdminQuestion,
   AntiCheatLogItem,
   BatchOption,
+  ExamSettings,
   LevelCompletedInfoResponse,
   LevelInfo,
   LevelQuestionsResponse,
@@ -82,6 +84,7 @@ interface DemoDatabase {
     completion: number;
     log?: number;
   };
+  settings?: ExamSettings;
   levels: LevelInfo[];
   questions: DemoQuestion[];
   students: DemoStudent[];
@@ -90,6 +93,13 @@ interface DemoDatabase {
   finalResults: DemoFinalResult[];
   antiCheatLogs?: DemoAntiCheatLog[];
 }
+
+const DEFAULT_SETTINGS: ExamSettings = {
+  accepting_responses: true,
+  closed_message:
+    'CodeRush is currently not accepting new responses. Please contact the SOURCE organizing team.',
+  max_violations: 3,
+};
 
 const DEFAULT_LEVELS: LevelInfo[] = [
   {
@@ -432,6 +442,12 @@ export function demoRegisterStudent(
   email: string
 ): { session_token: string; student: Omit<DemoStudent, 'session_token' | 'registered_at'> } {
   const db = loadDb();
+  const settings = db.settings ?? DEFAULT_SETTINGS;
+  if (!settings.accepting_responses) {
+    throw new Error(
+      `VALIDATION:general:${settings.closed_message || 'CodeRush is currently not accepting new responses.'}`
+    );
+  }
   const cleanName = name.trim();
   const rawRoll = rollNumber.trim();
   const cleanEmail = email.trim().toLowerCase();
@@ -539,6 +555,13 @@ export function demoGetLevelQuestions(token: string, levelNumber: number): Level
       disqualification_reason: student.disqualification_reason ?? '',
     };
   }
+  const settings = db.settings ?? DEFAULT_SETTINGS;
+  if (!settings.accepting_responses) {
+    return {
+      status: 'closed',
+      message: settings.closed_message || 'CodeRush is no longer accepting submissions.',
+    };
+  }
 
   const fr = db.finalResults.find((f) => f.student_id === student.id);
   if (fr?.is_completed) return { status: 'challenge_completed' };
@@ -606,6 +629,13 @@ export function demoSubmitLevel(
       status: 'disqualified',
       violation_count: student.violation_count ?? 3,
       disqualification_reason: student.disqualification_reason ?? '',
+    };
+  }
+  const settings = db.settings ?? DEFAULT_SETTINGS;
+  if (!settings.accepting_responses) {
+    return {
+      status: 'closed',
+      message: settings.closed_message || 'CodeRush is no longer accepting submissions.',
     };
   }
 
@@ -757,7 +787,7 @@ export function demoRecordViolation(
 ): RecordViolationResponse {
   const db = loadDb();
   const student = db.students.find((s) => s.session_token === token);
-  const maxViolations = 3;
+  const maxViolations = (db.settings ?? DEFAULT_SETTINGS).max_violations || 3;
   if (!student) {
     return {
       status: 'unauthenticated',
@@ -1120,5 +1150,97 @@ export function demoDeleteQuestion(questionId: number): void {
   const db = loadDb();
   db.questions = db.questions.filter((q) => q.id !== questionId);
   db.answers = db.answers.filter((a) => a.question_id !== questionId);
+  saveDb(db);
+}
+
+export function demoGetPublicExamSettings(): ExamSettings {
+  const db = loadDb();
+  return db.settings ?? DEFAULT_SETTINGS;
+}
+
+export function demoUpdateExamSettings(settings: ExamSettings): ExamSettings {
+  const db = loadDb();
+  const clamped: ExamSettings = {
+    accepting_responses: Boolean(settings.accepting_responses),
+    closed_message: settings.closed_message.trim(),
+    max_violations: Math.max(1, Math.min(10, Number(settings.max_violations) || 3)),
+    updated_at: new Date().toISOString(),
+  };
+  db.settings = clamped;
+  saveDb(db);
+  return clamped;
+}
+
+export function demoGetAdminAnalytics(): AdminAnalyticsData {
+  const db = loadDb();
+  const levelNumById = new Map(db.levels.map((l) => [l.id, l.number]));
+  const frByStudent = new Map(db.finalResults.map((f) => [f.student_id, f]));
+
+  return {
+    settings: db.settings ?? DEFAULT_SETTINGS,
+    levels: [...db.levels].sort((a, b) => a.number - b.number),
+    questions: [...db.questions]
+      .sort(
+        (a, b) =>
+          (levelNumById.get(a.level_id) ?? 0) - (levelNumById.get(b.level_id) ?? 0) ||
+          a.order_num - b.order_num ||
+          a.id - b.id
+      )
+      .map((q) => ({
+        ...q,
+        level_number: levelNumById.get(q.level_id) ?? 1,
+      })),
+    students: [...db.students]
+      .sort((a, b) => b.registered_at.localeCompare(a.registered_at) || b.id - a.id)
+      .map((s) => {
+        const fr = frByStudent.get(s.id);
+        const levelsCompleted = db.completions.filter((c) => c.student_id === s.id).length;
+        return {
+          id: s.id,
+          name: s.name,
+          roll_number: s.roll_number,
+          batch: s.batch,
+          email: s.email,
+          registered_at: s.registered_at,
+          is_disqualified: Boolean(s.is_disqualified),
+          violation_count: s.violation_count ?? 0,
+          disqualification_reason: s.disqualification_reason ?? '',
+          total_score: fr?.total_score ?? 0,
+          total_marks: fr?.total_marks ?? 30,
+          correct_answers: fr?.correct_answers ?? 0,
+          incorrect_answers: fr?.incorrect_answers ?? 0,
+          accuracy_percentage: fr?.accuracy_percentage ?? 0,
+          is_completed: Boolean(fr?.is_completed),
+          completed_at: fr?.completed_at ?? null,
+          levels_completed: levelsCompleted,
+        };
+      }),
+    answers: [...db.answers].sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)),
+  };
+}
+
+export function demoGradeSingleAnswer(answerId: number, score: number): void {
+  const db = loadDb();
+  const ans = db.answers.find((a) => a.id === answerId);
+  if (!ans) throw new Error('Answer not found.');
+  const q = db.questions.find((item) => item.id === ans.question_id);
+  if (!q) throw new Error('Question not found.');
+
+  const clamped = Math.max(0, Math.min(Number.isFinite(score) ? score : 0, q.marks));
+  ans.marks_obtained = clamped;
+  ans.is_correct = clamped > 0;
+  ans.review_status = 'Reviewed';
+
+  const levelQIds = new Set(db.questions.filter((x) => x.level_id === q.level_id).map((x) => x.id));
+  const levelScore = db.answers
+    .filter((a) => a.student_id === ans.student_id && levelQIds.has(a.question_id))
+    .reduce((sum, a) => sum + a.marks_obtained, 0);
+
+  const comp = db.completions.find(
+    (c) => c.student_id === ans.student_id && c.level_id === q.level_id
+  );
+  if (comp) comp.score = levelScore;
+
+  recalculateFinalResult(db, ans.student_id, false);
   saveDb(db);
 }

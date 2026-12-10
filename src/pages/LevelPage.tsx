@@ -69,6 +69,12 @@ export function LevelPage() {
         return;
       }
 
+      if (res.status === 'closed') {
+        addToast(res.message || 'CodeRush is no longer accepting submissions.', 'warning');
+        navigate('/', { replace: true });
+        return;
+      }
+
       if (res.status === 'challenge_completed') {
         navigate('/results/my-result', { replace: true });
         return;
@@ -130,6 +136,12 @@ export function LevelPage() {
             violations: res.violation_count,
           },
         });
+        return;
+      }
+
+      if (res.status === 'closed') {
+        addToast(res.message || 'CodeRush is no longer accepting submissions.', 'warning');
+        navigate('/', { replace: true });
         return;
       }
 

@@ -1,6 +1,8 @@
 import type {
+  AdminAnalyticsData,
   AdminDashboardData,
   AdminQuestion,
+  ExamSettings,
   LevelCompletedInfoResponse,
   LevelInfo,
   LevelQuestionsResponse,
@@ -16,14 +18,17 @@ import {
   demoAdminSignOut,
   demoDeleteQuestion,
   demoDeleteStudent,
+  demoGetAdminAnalytics,
   demoGetAdminDashboard,
   demoGetAllStudents,
   demoGetLevelCompletedInfo,
   demoGetLevelQuestions,
   demoGetLevelsAndQuestions,
+  demoGetPublicExamSettings,
   demoGetStudentCodeAnswers,
   demoGetStudentState,
   demoGetStudentViolations,
+  demoGradeSingleAnswer,
   demoGradeStudentCode,
   demoIsAdminSignedIn,
   demoRecordViolation,
@@ -31,6 +36,7 @@ import {
   demoSaveQuestion,
   demoSetStudentDisqualification,
   demoSubmitLevel,
+  demoUpdateExamSettings,
 } from './localDemoStore';
 import { isSupabaseConfigured, supabase } from './supabase';
 
@@ -377,5 +383,69 @@ export async function apiDeleteQuestion(questionId: number): Promise<void> {
   }
 
   const { error } = await supabase.from('questions').delete().eq('id', questionId);
+  if (error) throw new Error(error.message);
+}
+
+export async function apiGetPublicExamSettings(): Promise<ExamSettings> {
+  if (isLocalDemoMode) {
+    return demoGetPublicExamSettings();
+  }
+
+  const { data, error } = await supabase
+    .from('exam_settings')
+    .select('accepting_responses, closed_message, max_violations, updated_at')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (error || !data) {
+    return {
+      accepting_responses: true,
+      closed_message: 'CodeRush is currently not accepting new responses.',
+      max_violations: 3,
+    };
+  }
+
+  return data as ExamSettings;
+}
+
+export async function apiGetAdminAnalytics(): Promise<AdminAnalyticsData> {
+  if (isLocalDemoMode) {
+    return demoGetAdminAnalytics();
+  }
+
+  const { data, error } = await supabase.rpc('get_admin_analytics');
+  if (error || !data) {
+    throw new Error(error?.message || 'Unable to load analytics.');
+  }
+  return data as AdminAnalyticsData;
+}
+
+export async function apiUpdateExamSettings(settings: ExamSettings): Promise<ExamSettings> {
+  if (isLocalDemoMode) {
+    return demoUpdateExamSettings(settings);
+  }
+
+  const { data, error } = await supabase.rpc('update_exam_settings', {
+    p_accepting_responses: settings.accepting_responses,
+    p_closed_message: settings.closed_message,
+    p_max_violations: settings.max_violations,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Unable to update settings.');
+  }
+  return data as ExamSettings;
+}
+
+export async function apiGradeSingleAnswer(answerId: number, score: number): Promise<void> {
+  if (isLocalDemoMode) {
+    demoGradeSingleAnswer(answerId, score);
+    return;
+  }
+
+  const { error } = await supabase.rpc('grade_single_answer', {
+    p_answer_id: answerId,
+    p_score: score,
+  });
   if (error) throw new Error(error.message);
 }
